@@ -1,0 +1,83 @@
+import { onlineManager } from '@tanstack/react-query';
+import { create } from 'zustand';
+
+import { waitUntilOnline } from '@/data/online';
+import { queryClient } from '@/data/query-client';
+import { repository } from '@/data/repository';
+import type { DocumentFile, DocumentType } from '@/data/types';
+import { toDay } from '@/utils/dates';
+import { discardCopy } from '@/utils/document-files';
+
+interface UploadState {
+  type: DocumentType;
+  /** The date on the document, or null until one is picked, which means today. */
+  date: string | null;
+  file: DocumentFile | null;
+  status: 'idle' | 'working' | 'done' | 'failed';
+  /** 0 uploading, 1 checking the file, 2 reading or saving it. */
+  step: number;
+  /** Why it failed. */
+  error: unknown;
+}
+
+const initial: UploadState = { type: 'prescription', date: null, file: null, status: 'idle', step: 0, error: null };
+
+/** Kept outside the Upload screen, so an upload carries on when the person opens another tab. */
+export const useUpload = create<UploadState>()(() => initial);
+
+let controller: AbortController | null = null;
+
+export function startUpload(file: DocumentFile) {
+  useUpload.setState({ file });
+  return retryUpload();
+}
+
+export async function retryUpload() {
+  const { type, date, file } = useUpload.getState();
+  if (!file) return;
+  controller?.abort();
+  const { signal } = (controller = new AbortController());
+  // An upload that was cancelled must not change the screen any more.
+  const update = (state: Partial<UploadState>) => {
+    if (!signal.aborted) useUpload.setState(state);
+  };
+
+  const send = async () => {
+    update({ status: 'working', step: 0, error: null });
+    await waitUntilOnline(signal);
+    try {
+      await repository.uploadDocument(
+        { type, date: date ?? toDay(new Date()), file },
+        { signal, onStep: (step) => update({ step }) },
+      );
+    } catch (error) {
+      if (signal.aborted || onlineManager.isOnline()) throw error;
+      // The connection dropped. Start again when it is back.
+      await send();
+    }
+  };
+
+  try {
+    await send();
+    update({ status: 'done' });
+    queryClient.invalidateQueries({ queryKey: ['timeline'] });
+    queryClient.invalidateQueries({ queryKey: ['shareable-records'] });
+    queryClient.invalidateQueries({ queryKey: ['notifications'] });
+  } catch (error) {
+    update({ status: 'failed', error });
+  }
+}
+
+/** Cancels, and goes back to choosing a file. The type and date stay as they were. */
+export function dropFile() {
+  controller?.abort();
+  const { file } = useUpload.getState();
+  if (file) discardCopy(file);
+  useUpload.setState({ file: null, status: 'idle', step: 0 });
+}
+
+/** Starts again from an empty form. */
+export function resetUpload() {
+  dropFile();
+  useUpload.setState(initial);
+}

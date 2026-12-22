@@ -1,0 +1,166 @@
+// Fictional sample data, copied from the web prototype (src/data/seed.ts).
+import type { AppNotification, Clinic, Entry, HealthSummary, Medicine, Patient, Share } from './types';
+
+const lakeside: Clinic = { id: 'C-02', name: 'Lakeside Medical Centre', city: 'Kandy' };
+
+const sunrise: Clinic = { id: 'C-01', name: 'Sunrise Family Clinic', city: 'Colombo 05' };
+const galleRoad: Clinic = { id: 'C-03', name: 'Galle Road Polyclinic', city: 'Dehiwala' };
+
+export const clinics: Clinic[] = [sunrise, lakeside, galleRoad];
+
+export const patient: Patient = {
+  id: 'PT-00482',
+  name: 'Nimal Perera',
+  dob: '1972-04-18',
+  phone: '+94 77 123 4567',
+};
+
+const amlodipine: Medicine = {
+  id: 'M-01',
+  name: 'Amlodipine',
+  strength: '5 mg',
+  dose: '1 tablet',
+  frequency: 'Once daily',
+  duration: '90 days',
+};
+
+export const entries: Entry[] = [
+  {
+    id: 'E-1001',
+    type: 'visit',
+    status: 'signed',
+    title: 'Follow-up · hypertension',
+    summary: 'BP 138/86. Continue amlodipine 5 mg daily. Review in 3 months.',
+    clinicalDate: '2026-12-02',
+    clinic: lakeside,
+    author: 'Dr. K. Rajapaksha',
+    medicines: [amlodipine],
+    versions: [
+      {
+        text: 'BP 138/86. Continue amlodipine 5 mg daily. Review in 3 months.',
+        at: '2026-12-02T10:20:00Z',
+        by: 'Dr. K. Rajapaksha',
+      },
+    ],
+  },
+  {
+    id: 'E-1005',
+    type: 'lab',
+    status: 'signed',
+    title: 'Blood sugar · HbA1c and fasting glucose',
+    summary: 'HbA1c 5.7%, fasting glucose 94 mg/dL. Released by Lakeside Medical Centre.',
+    clinicalDate: '2026-12-02',
+    clinic: lakeside,
+    author: 'Dr. K. Rajapaksha',
+    fileName: 'blood-sugar-report.pdf',
+  },
+  {
+    id: 'E-1002',
+    type: 'lab',
+    status: 'patientUpload',
+    title: 'Lipid profile',
+    summary: 'LDL 138, total cholesterol 212, HDL 44 mg/dL. Asiri Laboratories.',
+    clinicalDate: '2026-11-15',
+    uploadedAt: '2026-12-10T08:12:00Z',
+    fileName: 'lipid-profile.pdf',
+  },
+  {
+    id: 'E-1003',
+    type: 'visit',
+    status: 'amended',
+    title: 'Initial consultation',
+    summary: 'Headaches for 2 weeks. BP 152/94. Started amlodipine 5 mg once daily.',
+    clinicalDate: '2026-10-28',
+    clinic: lakeside,
+    author: 'Dr. K. Rajapaksha',
+    versions: [
+      {
+        text: 'Headaches for 2 weeks. BP 152/94. Started amlodipine 10 mg once daily.',
+        at: '2026-10-28T09:05:00Z',
+        by: 'Dr. K. Rajapaksha',
+      },
+      {
+        text: 'Headaches for 2 weeks. BP 152/94. Started amlodipine 5 mg once daily.',
+        at: '2026-10-29T07:40:00Z',
+        by: 'Dr. K. Rajapaksha',
+        reason: 'Dose typed incorrectly',
+      },
+    ],
+  },
+  {
+    id: 'E-1004',
+    type: 'prescription',
+    status: 'verified',
+    title: 'Prescription · amlodipine',
+    summary: 'Amlodipine 5 mg · 1 tablet once daily · 90 days',
+    clinicalDate: '2026-10-28',
+    clinic: lakeside,
+    author: 'Dr. K. Rajapaksha',
+    medicines: [amlodipine],
+  },
+];
+
+export const healthSummary: HealthSummary = {
+  followUp: { date: '2027-03-02', reason: 'Hypertension review', clinic: lakeside },
+  readings: { date: '2026-12-02', systolic: 138, diastolic: 86, pulse: 72, weightKg: 75.8 },
+  medicines: [amlodipine],
+};
+
+export const shares: Share[] = [
+  {
+    id: 'SH-01',
+    clinic: lakeside,
+    purpose: 'Ongoing care',
+    createdAt: '2026-10-28T08:00:00Z',
+    expiresAt: '2027-04-28T08:00:00Z',
+    status: 'active',
+  },
+  {
+    id: 'SH-02',
+    clinic: galleRoad,
+    purpose: 'Upcoming visit',
+    createdAt: '2026-12-07T08:00:00Z',
+    expiresAt: '2026-12-14T08:00:00Z',
+    status: 'expired',
+  },
+  {
+    id: 'SH-03',
+    clinic: sunrise,
+    purpose: 'Upcoming visit',
+    createdAt: '2026-12-05T08:00:00Z',
+    expiresAt: '2027-01-04T08:00:00Z',
+    revokedAt: '2026-12-10T08:00:00Z',
+    status: 'revoked',
+  },
+];
+
+export const notifications: AppNotification[] = [
+  {
+    id: 'N-05',
+    kind: 'followUp',
+    doctor: 'Dr. K. Rajapaksha',
+    date: '2027-03-02',
+    at: '2026-12-21T06:30:00Z',
+    read: false,
+  },
+  { id: 'N-04', kind: 'shareEnded', clinic: galleRoad, at: '2026-12-14T08:00:00Z', read: false },
+  {
+    id: 'N-03',
+    kind: 'recordAdded',
+    recordId: 'E-1005',
+    recordType: 'lab',
+    clinic: lakeside,
+    at: '2026-12-02T14:05:00Z',
+    read: true,
+  },
+  {
+    id: 'N-02',
+    kind: 'recordAdded',
+    recordId: 'E-1001',
+    recordType: 'visit',
+    clinic: lakeside,
+    at: '2026-12-02T10:20:00Z',
+    read: true,
+  },
+  { id: 'N-01', kind: 'verified', recordId: 'E-1004', at: '2026-10-28T09:30:00Z', read: true },
+];
