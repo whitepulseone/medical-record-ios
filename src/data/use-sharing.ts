@@ -29,6 +29,14 @@ export function useCreateShare() {
   });
 }
 
+export function useCreatePackage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: repository.createPackage,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: sharesKey }),
+  });
+}
+
 export function useRevokeShare() {
   const queryClient = useQueryClient();
   return useMutation({

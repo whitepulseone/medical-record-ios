@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Plus, Share2 } from 'lucide-react-native';
+import { Package, Plus, Share2 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppCard } from '@/components/app-card';
@@ -8,6 +8,8 @@ import { Button } from '@/components/button';
 import { ErrorState, LoadingState, MessageState } from '@/components/message-state';
 import { Screen } from '@/components/screen';
 import { ShareCard } from '@/components/share-card';
+import { DoctorSection } from '@/components/sharing/doctor-section';
+import { FamilySection } from '@/components/sharing/family-section';
 import type { Share } from '@/data/types';
 import { useAvailableClinics, useRevokeShare, useShares } from '@/data/use-sharing';
 import { useT } from '@/state/settings';
@@ -47,6 +49,17 @@ export default function SharingScreen() {
         </AppCard>
       ) : null}
       {shares.data && hasShares ? <ShareList shares={shares.data} /> : null}
+      <Button
+        variant="secondary"
+        icon={Package}
+        label={t('share.package')}
+        onPress={() => router.push({ pathname: '/new-share', params: { mode: 'package' } })}
+      />
+      <AppText variant="label" color={colors.slate} style={styles.note}>
+        {t('share.packageDesc')}
+      </AppText>
+      <FamilySection />
+      <DoctorSection />
     </Screen>
   );
 }

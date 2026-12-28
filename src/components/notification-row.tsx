@@ -1,4 +1,4 @@
-import { CalendarDays, Clock, FilePlus, Share2, ShieldCheck, type LucideIcon } from 'lucide-react-native';
+import { Bell, CalendarDays, Clock, FilePlus, Share2, ShieldCheck, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { AppNotification, EntryType } from '@/data/types';
@@ -16,12 +16,14 @@ const looks: Record<AppNotification['kind'], { icon: LucideIcon; tone: Tone }> =
   recordAdded: { icon: FilePlus, tone: 'sky' },
   followUp: { icon: CalendarDays, tone: 'teal' },
   shareEnded: { icon: Share2, tone: 'neutral' },
+  update: { icon: Bell, tone: 'teal' },
 };
 
 const addedText: Record<EntryType, TextKey> = {
   visit: 'notif.addedVisit',
   prescription: 'notif.addedPrescription',
   lab: 'notif.addedLab',
+  document: 'notif.addedDocument',
 };
 
 interface Props {
@@ -46,6 +48,8 @@ export function NotificationRow({ item, now, onPress }: Props) {
         return t('ov.noteFollow', { doctor: item.doctor, date: date(item.date) });
       case 'shareEnded':
         return t('notif.shareEnded', { clinic: item.clinic.name });
+      case 'update':
+        return t(`notif.update.${item.update}`);
     }
   };
 

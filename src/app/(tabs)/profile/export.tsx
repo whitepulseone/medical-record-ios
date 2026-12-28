@@ -1,5 +1,6 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
+import { openBrowserAsync } from 'expo-web-browser';
 import { Download, FileText } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -8,23 +9,28 @@ import { AppCard } from '@/components/app-card';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { IconTile } from '@/components/icon-tile';
-import { ListGroup, NavRow, OptionRow } from '@/components/list-group';
+import { InfoRow, ListGroup, NavRow, OptionRow } from '@/components/list-group';
 import { SubPage } from '@/components/sub-page';
+import { NothingToExportError } from '@/data/errors';
 import { repository } from '@/data/repository';
 import type { ExportSection } from '@/data/types';
 import { useT } from '@/state/settings';
 import { showToast } from '@/state/toast';
 import { colors, spacing } from '@/theme';
 
-const SECTIONS: ExportSection[] = ['visit', 'prescription', 'lab', 'upload'];
+const SECTIONS: ExportSection[] = ['visit', 'prescription', 'lab', 'document', 'upload'];
 
 export default function ExportScreen() {
   const { t } = useT();
   // Set by the period page. Missing means all time.
   const params = useLocalSearchParams<{ months?: string }>();
   const months = Number(params.months) || null;
-  const [sections, setSections] = useState<ExportSection[]>(['visit', 'prescription', 'lab']);
-  const create = useMutation({ mutationFn: repository.createExport });
+  const [sections, setSections] = useState<ExportSection[]>(['visit', 'prescription', 'lab', 'document']);
+  const queryClient = useQueryClient();
+  const create = useMutation({
+    mutationFn: repository.createExport,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['exports'] }),
+  });
 
   const toggle = (section: ExportSection) =>
     setSections(sections.includes(section) ? sections.filter((s) => s !== section) : [...sections, section]);
@@ -72,10 +78,11 @@ export default function ExportScreen() {
           {t('export.note')}
         </AppText>
       </View>
+      <ReadyExports />
       <View style={styles.footer}>
         {create.isError ? (
           <AppText variant="label" color={colors.dangerText} accessibilityRole="alert" style={styles.centred}>
-            {t('common.error')}
+            {t(create.error instanceof NothingToExportError ? 'export.nothing' : 'common.error')}
           </AppText>
         ) : null}
         <Button
@@ -87,6 +94,39 @@ export default function ExportScreen() {
         />
       </View>
     </SubPage>
+  );
+}
+
+const EXPORTS_SHOWN = 3;
+const CHECK_AGAIN_MS = 5000;
+
+/** The latest PDFs, to open. Shows nothing until there is one. */
+function ReadyExports() {
+  const { t, date } = useT();
+  const exports = useQuery({
+    queryKey: ['exports'],
+    queryFn: repository.getExports,
+    refetchInterval: ({ state }) => (state.data?.some(({ status }) => status === 'preparing') ? CHECK_AGAIN_MS : false),
+  });
+  const open = useMutation({
+    mutationFn: async (id: string) => openBrowserAsync(await repository.getExportLink(id)),
+    onError: () => showToast(t('common.error')),
+  });
+  if (!exports.data?.length) return null;
+  return (
+    <ListGroup title={t('export.yours')}>
+      {exports.data.slice(0, EXPORTS_SHOWN).map(({ id, status, createdAt }) =>
+        status === 'ready' ? (
+          <NavRow key={id} icon={FileText} label={date(createdAt)} value={t('export.open')} onPress={() => open.mutate(id)} />
+        ) : (
+          <InfoRow
+            key={id}
+            label={date(createdAt)}
+            value={t(status === 'preparing' ? 'export.preparing' : 'export.failed')}
+          />
+        ),
+      )}
+    </ListGroup>
   );
 }
 

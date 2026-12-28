@@ -20,6 +20,7 @@ export default function RecordsLayout({ segment }: { segment: string }) {
       />
       <Stack.Screen name="record/[id]" options={{ title: '' }} />
       <Stack.Screen name="notifications" options={{ title: '' }} />
+      <Stack.Screen name="readings" options={{ title: '' }} />
     </Stack>
   );
 }

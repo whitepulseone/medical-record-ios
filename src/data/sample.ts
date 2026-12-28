@@ -1,5 +1,5 @@
 // Fictional sample data, copied from the web prototype (src/data/seed.ts).
-import type { AppNotification, Clinic, Entry, HealthSummary, Medicine, Patient, Share } from './types';
+import type { AppNotification, Clinic, Entry, HealthSummary, Medicine, Patient, Share, Trends } from './types';
 
 const lakeside: Clinic = { id: 'C-02', name: 'Lakeside Medical Centre', city: 'Kandy' };
 
@@ -101,9 +101,47 @@ export const entries: Entry[] = [
 ];
 
 export const healthSummary: HealthSummary = {
-  followUp: { date: '2027-03-02', reason: 'Hypertension review', clinic: lakeside },
+  followUp: { date: '2027-03-02', reason: 'Hypertension review', doctor: 'Dr. K. Rajapaksha', clinicName: lakeside.name },
   readings: { date: '2026-12-02', systolic: 138, diastolic: 86, pulse: 72, weightKg: 75.8 },
   medicines: [amlodipine],
+  adherence: { medicineKey: amlodipine.id, days: [true, true, false, true, true, true, false] },
+  treatmentStart: '2026-10-28',
+  bloodPressure: [
+    { date: '2026-10-28', systolic: 152, diastolic: 94 },
+    { date: '2026-11-15', systolic: 144, diastolic: 90 },
+    { date: '2026-12-02', systolic: 138, diastolic: 86 },
+  ],
+  latest: {
+    ldl: { date: '2026-11-15', value: 138 },
+    total_chol: { date: '2026-11-15', value: 212 },
+    fbs: { date: '2026-12-02', value: 94 },
+    hba1c: { date: '2026-12-02', value: 5.7 },
+    weight: { date: '2026-12-02', value: 75.8 },
+    hr: { date: '2026-12-02', value: 72 },
+  },
+};
+
+export const trends: Trends['points'] = {
+  ldl: [
+    { date: '2026-06-10', value: 162, verified: true },
+    { date: '2026-11-15', value: 138, verified: true },
+  ],
+  total_chol: [
+    { date: '2026-06-10', value: 236, verified: true },
+    { date: '2026-11-15', value: 212, verified: true },
+  ],
+  hba1c: [
+    { date: '2026-06-10', value: 5.9, verified: true },
+    { date: '2026-12-02', value: 5.7, verified: true },
+  ],
+  weight: [
+    { date: '2026-10-28', value: 77.2, verified: true },
+    { date: '2026-12-02', value: 75.8, verified: true },
+  ],
+  hr: [
+    { date: '2026-10-28', value: 80, verified: true },
+    { date: '2026-12-02', value: 72, verified: true },
+  ],
 };
 
 export const shares: Share[] = [

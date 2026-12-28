@@ -11,28 +11,31 @@ import { AppText } from './app-text';
 
 export interface DateFieldProps {
   label: string;
-  /** A day such as "2026-12-02". */
-  value: string;
+  /** A day such as "2026-12-02", or null until one is picked. */
+  value: string | null;
   onChange: (day: string) => void;
   /** The latest day that can be picked. */
   max?: string;
+  /** The earliest day that can be picked. */
+  min?: string;
 }
 
 /** Shows a date. Tapping it opens the phone's own calendar. */
-export function DateField({ label, value, onChange, max }: DateFieldProps) {
-  const { lang, date } = useT();
+export function DateField({ label, value, onChange, max, min }: DateFieldProps) {
+  const { lang, t, date } = useT();
   const [open, setOpen] = useState(false);
+  const text = value ? date(value) : t('common.chooseDate');
   return (
     <View style={styles.field}>
       <AppText variant="label">{label}</AppText>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityValue={{ text: date(value) }}
+        accessibilityValue={{ text }}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(!open)}
         style={[styles.box, open && styles.open]}>
-        <AppText>{date(value)}</AppText>
+        <AppText color={value ? undefined : colors.slate}>{text}</AppText>
         <CalendarDays size={20} color={colors.slate} />
       </Pressable>
       {open ? (
@@ -40,8 +43,9 @@ export function DateField({ label, value, onChange, max }: DateFieldProps) {
           <DateTimePicker
             mode="date"
             display={Platform.OS === 'ios' ? 'inline' : 'default'}
-            value={fromDay(value)}
+            value={fromDay(value ?? max ?? min ?? toDay(new Date()))}
             maximumDate={max ? fromDay(max) : undefined}
+            minimumDate={min ? fromDay(min) : undefined}
             onValueChange={(_, picked) => {
               setOpen(false);
               onChange(toDay(picked));

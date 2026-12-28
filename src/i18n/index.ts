@@ -26,6 +26,11 @@ export function translate(lang: Lang, key: TextKey, vars: Record<string, string 
   );
 }
 
+/** A time of day, such as "09:30", in the app's language. */
+export function formatTime(lang: Lang, iso: string) {
+  return new Date(iso).toLocaleTimeString(locales[lang], { hour: '2-digit', minute: '2-digit' });
+}
+
 export function formatDate(lang: Lang, iso: string, options?: Intl.DateTimeFormatOptions) {
   // A plain date such as a birthday is the same day everywhere. Without this, it shows a day early in the Americas.
   const timeZone = iso.includes('T') ? undefined : 'UTC';

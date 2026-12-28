@@ -3,7 +3,7 @@ import { getLocales } from 'expo-localization';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { formatDate, isLang, translate, type Lang, type TextKey } from '@/i18n';
+import { formatDate, formatTime, isLang, translate, type Lang, type TextKey } from '@/i18n';
 
 interface Settings {
   lang: Lang;
@@ -30,5 +30,6 @@ export function useT() {
     lang,
     t: (key: TextKey, vars?: Record<string, string | number>) => translate(lang, key, vars),
     date: (iso: string, options?: Intl.DateTimeFormatOptions) => formatDate(lang, iso, options),
+    time: (iso: string) => formatTime(lang, iso),
   };
 }

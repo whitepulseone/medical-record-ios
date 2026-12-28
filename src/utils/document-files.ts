@@ -7,6 +7,7 @@ import {
 import { Platform } from 'react-native';
 
 import type { DocumentFile } from '@/data/types';
+import type { TextKey } from '@/i18n';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED = ['image/jpeg', 'image/png', 'application/pdf'];
@@ -32,6 +33,31 @@ export async function pickPdf(): Promise<DocumentFile | null> {
   return { uri, name, mimeType: mimeType ?? 'application/pdf', size };
 }
 
+/** Several photos at once, for uploading many. An empty list when the person closes the picker. */
+export async function pickPhotos(limit: number): Promise<DocumentFile[]> {
+  const result = await launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    allowsMultipleSelection: true,
+    selectionLimit: limit,
+    preferredAssetRepresentationMode: Representation.Compatible,
+    quality: 0.8,
+  });
+  if (result.canceled) return [];
+  return result.assets.map(({ uri, fileName, mimeType, fileSize }, i) => ({
+    uri,
+    name: fileName ?? `photo-${i + 1}.jpg`,
+    mimeType: mimeType ?? 'image/jpeg',
+    size: fileSize,
+  }));
+}
+
+/** Several PDF files at once. An empty list when the person closes the picker. */
+export async function pickPdfs(): Promise<DocumentFile[]> {
+  const result = await getDocumentAsync({ type: 'application/pdf', base64: false, multiple: true });
+  if (result.canceled) return [];
+  return result.assets.map(({ uri, name, mimeType, size }) => ({ uri, name, mimeType: mimeType ?? 'application/pdf', size }));
+}
+
 export function cameraPhoto(uri: string): DocumentFile {
   return {
     uri,
@@ -42,7 +68,7 @@ export function cameraPhoto(uri: string): DocumentFile {
 }
 
 /** Why a file can't be uploaded, or null if it is fine. */
-export function fileProblem({ mimeType, size }: DocumentFile) {
+export function fileProblem({ mimeType, size }: DocumentFile): TextKey | null {
   if (!ALLOWED.includes(mimeType)) return 'upload.wrongType';
   if (size && size > MAX_BYTES) return 'upload.tooBig';
   return null;

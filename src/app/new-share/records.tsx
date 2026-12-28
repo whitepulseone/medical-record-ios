@@ -10,12 +10,13 @@ import type { Entry } from '@/data/types';
 import { useNewShare } from '@/state/new-share';
 import { useT } from '@/state/settings';
 import { colors, spacing } from '@/theme';
+import { entryTitle } from '@/utils/entries';
 
 const isOwn = (record: Entry) => record.status === 'patientUpload';
 
 export default function ChooseRecordsScreen() {
   const { t, date } = useT();
-  const { recordIds, setRecordIds } = useNewShare();
+  const { isPackage, recordIds, setRecordIds } = useNewShare();
   const records = useQuery({ queryKey: ['shareable-records'], queryFn: repository.getShareableRecords });
 
   const chosen = recordIds ?? [];
@@ -24,14 +25,16 @@ export default function ChooseRecordsScreen() {
 
   return (
     <SubPage>
-      <ListGroup>
-        <OptionRow
-          role="checkbox"
-          title={t('share.allReleased')}
-          selected={recordIds === null}
-          onPress={() => setRecordIds(recordIds === null ? [] : null)}
-        />
-      </ListGroup>
+      {isPackage ? null : (
+        <ListGroup>
+          <OptionRow
+            role="checkbox"
+            title={t('share.allReleased')}
+            selected={recordIds === null}
+            onPress={() => setRecordIds(recordIds === null ? [] : null)}
+          />
+        </ListGroup>
+      )}
       <View style={styles.section}>
         <AppText variant="label" accessibilityRole="header">
           {t('share.chooseRecords')}
@@ -45,13 +48,14 @@ export default function ChooseRecordsScreen() {
               <OptionRow
                 key={record.id}
                 role="checkbox"
-                title={record.title}
-                titleLang="en"
-                subtitle={
-                  isOwn(record)
-                    ? `${date(record.clinicalDate)} · ${t('share.ownTag')}`
-                    : date(record.clinicalDate)
-                }
+                title={entryTitle(record, t)}
+                titleLang={record.documentKind ? undefined : 'en'}
+                subtitle={[
+                  record.clinicalDate ? date(record.clinicalDate) : t('record.noDate'),
+                  isOwn(record) ? t('share.ownTag') : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
                 selected={chosen.includes(record.id)}
                 onPress={() => toggle(record.id)}
               />

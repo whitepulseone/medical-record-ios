@@ -32,6 +32,38 @@ export function confirmDestructive({ title, message, cancel, confirm, onConfirm,
   ]);
 }
 
+/** The phone's own "are you sure?" box, for an action that is easy to undo. */
+export function confirmAction({
+  title,
+  message,
+  cancel,
+  confirm,
+  onConfirm,
+  onCancel,
+}: Omit<Confirm, 'sheet'> & { onCancel?: () => void }) {
+  if (Platform.OS === 'web') {
+    if (window.confirm(`${title}\n\n${message}`)) onConfirm();
+    else onCancel?.();
+    return;
+  }
+  Alert.alert(
+    title,
+    message,
+    [
+      { text: cancel, style: 'cancel', onPress: onCancel },
+      { text: confirm, onPress: onConfirm },
+    ],
+    { onDismiss: onCancel },
+  );
+}
+
+/** `confirmAction` as a promise: true when the person said yes. */
+export function askToConfirm(options: Omit<Parameters<typeof confirmAction>[0], 'onConfirm' | 'onCancel'>) {
+  return new Promise<boolean>((resolve) =>
+    confirmAction({ ...options, onConfirm: () => resolve(true), onCancel: () => resolve(false) }),
+  );
+}
+
 export function showError(message: string) {
   if (Platform.OS === 'web') window.alert(message);
   else Alert.alert(message);

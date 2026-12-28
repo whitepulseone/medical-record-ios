@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
-import { Camera, ChevronRight, FileText, Image as ImageIcon, type LucideIcon } from 'lucide-react-native';
+import { Camera, ChevronRight, FileText, Files, Image as ImageIcon, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppCard } from '@/components/app-card';
 import { AppText } from '@/components/app-text';
 import { DateField } from '@/components/date-field';
 import { IconTile } from '@/components/icon-tile';
+import { ListGroup, OptionRow } from '@/components/list-group';
 import { Screen } from '@/components/screen';
-import type { DocumentType } from '@/data/types';
+import { quickKinds } from '@/data/document-kinds';
 import { useT } from '@/state/settings';
 import { useUpload } from '@/state/upload';
 import { colors, radius, spacing } from '@/theme';
@@ -16,11 +17,9 @@ import { pickPdf, pickPhoto } from '@/utils/document-files';
 
 import { useAddDocument } from './use-add-document';
 
-const TYPES: DocumentType[] = ['prescription', 'lab'];
-
 export function ChooseSource() {
   const { t } = useT();
-  const { type, date } = useUpload();
+  const { type, date, dateUnknown } = useUpload();
   const addDocument = useAddDocument();
   const today = toDay(new Date());
   return (
@@ -31,7 +30,7 @@ export function ChooseSource() {
       <View style={styles.section}>
         <AppText variant="label">{t('pt.docType')}</AppText>
         <View accessibilityRole="radiogroup" accessibilityLabel={t('pt.docType')} style={styles.types}>
-          {TYPES.map((option) => {
+          {quickKinds.map((option) => {
             const selected = option === type;
             return (
               <Pressable
@@ -44,19 +43,32 @@ export function ChooseSource() {
                   variant={selected ? 'bodyStrong' : 'body'}
                   color={selected ? colors.tealDark : colors.ink}
                   style={styles.typeText}>
-                  {t(`type.${option}`)}
+                  {t(`doc.${option}`)}
                 </AppText>
               </Pressable>
             );
           })}
         </View>
+        <OtherKind />
       </View>
-      <DateField
-        label={t('pt.docDate')}
-        value={date ?? today}
-        max={today}
-        onChange={(day) => useUpload.setState({ date: day })}
-      />
+      <View style={styles.section}>
+        {dateUnknown ? null : (
+          <DateField
+            label={t('pt.docDate')}
+            value={date ?? today}
+            max={today}
+            onChange={(day) => useUpload.setState({ date: day })}
+          />
+        )}
+        <ListGroup>
+          <OptionRow
+            role="checkbox"
+            title={t('pt.dateUnknown')}
+            selected={dateUnknown}
+            onPress={() => useUpload.setState({ dateUnknown: !dateUnknown })}
+          />
+        </ListGroup>
+      </View>
       <View style={[styles.section, styles.sources]}>
         <AppText variant="label">{t('upload.how')}</AppText>
         <AppCard padded={false} style={styles.card}>
@@ -79,12 +91,43 @@ export function ChooseSource() {
             hint={t('upload.pdfHint')}
             onPress={() => addDocument(pickPdf)}
           />
+          <SourceRow
+            icon={Files}
+            title={t('bulk.pickMany')}
+            hint={t('bulk.pickManyHint')}
+            onPress={() => router.push('/upload-many')}
+          />
         </AppCard>
         <AppText variant="caption" color={colors.slate} style={styles.limit}>
           {t('pt.pickHint')}
         </AppText>
       </View>
     </Screen>
+  );
+}
+
+/** Opens the list of every other kind. Shows the one chosen from it. */
+function OtherKind() {
+  const { t } = useT();
+  const type = useUpload((s) => s.type);
+  const chosen = !quickKinds.includes(type);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: chosen }}
+      onPress={() => router.push('/document-type')}
+      style={({ pressed }) => [styles.other, chosen && styles.selected, pressed && styles.pressed]}>
+      <IconTile icon={Files} tone={chosen ? 'teal' : 'neutral'} size={36} />
+      <View style={styles.sourceText}>
+        <AppText variant={chosen ? 'bodyStrong' : 'body'} color={chosen ? colors.tealDark : colors.ink}>
+          {chosen ? t(`doc.${type}`) : t('dt.more')}
+        </AppText>
+        <AppText variant="label" color={colors.slate}>
+          {chosen ? t('dt.more') : t('dt.moreHint')}
+        </AppText>
+      </View>
+      <ChevronRight size={16} color={colors.slate} />
+    </Pressable>
   );
 }
 
@@ -132,6 +175,18 @@ const styles = StyleSheet.create({
   },
   selected: { borderColor: colors.teal, backgroundColor: colors.frost },
   typeText: { textAlign: 'center' },
+  other: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.control,
+    borderWidth: 1.5,
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.card,
+  },
   sources: { marginTop: spacing.md },
   card: { overflow: 'hidden' },
   source: {

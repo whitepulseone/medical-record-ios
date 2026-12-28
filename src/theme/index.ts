@@ -43,6 +43,25 @@ export const statusColors = {
 
 export type Status = keyof typeof statusColors;
 
+/** How a measurement compares with a healthy target, as on the web app. */
+export const levelColors = {
+  inRange: { background: '#f0fdfa', text: '#115e59', dot: '#0d9488', bar: '#99f6e4' },
+  borderline: { background: '#fffbeb', text: '#92400e', dot: '#f59e0b', bar: '#fde68a' },
+  high: { background: '#fff1f2', text: '#9f1239', dot: '#e11d48', bar: '#fecdd3' },
+  noData: { background: '#f8fafc', text: '#475569', dot: '#94a3b8', bar: '#e2e8f0' },
+} as const;
+
+export const chartColors = {
+  line: '#0f766e',
+  /** A second line on the same chart. */
+  second: '#7c3aed',
+  /** Blood pressure, the main chart. */
+  strong: '#0b1f2a',
+  band: '#ccfbf1',
+  grid: '#e2e8f0',
+  label: '#475569',
+} as const;
+
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
 export const radius = { chip: 8, control: 12, card: 20, full: 999 } as const;

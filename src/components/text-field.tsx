@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useState, type Ref } from 'react';
+import { StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
 import { useT } from '@/state/settings';
 import { colors, radius, spacing } from '@/theme';
@@ -10,6 +10,7 @@ import { AppText } from './app-text';
 interface Props extends Omit<TextInputProps, 'style' | 'accessibilityLabel'> {
   label: string;
   error?: string;
+  ref?: Ref<TextInputInstance>;
 }
 
 export function TextField({ label, error, onFocus, onBlur, ...props }: Props) {

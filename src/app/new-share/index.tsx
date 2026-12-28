@@ -9,7 +9,7 @@ import { ListGroup, NavRow } from '@/components/list-group';
 import { SegmentedControl } from '@/components/segmented-control';
 import { SubPage } from '@/components/sub-page';
 import { TextField } from '@/components/text-field';
-import { useCreateShare } from '@/data/use-sharing';
+import { useCreatePackage, useCreateShare } from '@/data/use-sharing';
 import { useNewShare } from '@/state/new-share';
 import { useT } from '@/state/settings';
 import { showToast } from '@/state/toast';
@@ -19,11 +19,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default function NewShareScreen() {
   const { t, date } = useT();
-  const { clinic, recordIds } = useNewShare();
+  const { isPackage, clinic, recordIds } = useNewShare();
   const [days, setDays] = useState(7);
   const [purpose, setPurpose] = useState(() => t('pt.purposeDefault'));
   const [openedAt] = useState(() => Date.now());
-  const create = useCreateShare();
+  const [concern, setConcern] = useState('');
+  const share = useCreateShare();
+  const sendPackage = useCreatePackage();
+  const create = isPackage ? sendPackage : share;
 
   const nothingChosen = recordIds?.length === 0;
   const records = !recordIds
@@ -32,20 +35,24 @@ export default function NewShareScreen() {
       ? t('share.chooseRecords')
       : t('share.selected', { n: recordIds.length });
 
+  const done = (message: string) => () => {
+    router.back();
+    showToast(message);
+  };
   const submit = () =>
-    create.mutate(
-      { clinicId: clinic.id, days, purpose: purpose.trim() || t('pt.purposeDefault'), recordIds },
-      {
-        onSuccess: () => {
-          router.back();
-          showToast(t('pt.shared', { clinic: clinic.name }));
-        },
-      },
-    );
+    isPackage
+      ? sendPackage.mutate(
+          { clinicId: clinic.id, recordIds: recordIds ?? [], concern: concern.trim() },
+          { onSuccess: done(t('share.packageSent', { clinic: clinic.name })) },
+        )
+      : share.mutate(
+          { clinicId: clinic.id, days, purpose: purpose.trim() || t('pt.purposeDefault'), recordIds },
+          { onSuccess: done(t('pt.shared', { clinic: clinic.name })) },
+        );
 
   return (
     <SubPage>
-      <AppText color={colors.slate}>{t('pt.shareDesc')}</AppText>
+      <AppText color={colors.slate}>{t(isPackage ? 'share.packageDesc' : 'pt.shareDesc')}</AppText>
       <ListGroup>
         <NavRow label={t('pt.clinic')} value={clinic.name} onPress={() => router.push('/new-share/clinic')} />
         <NavRow
@@ -54,22 +61,34 @@ export default function NewShareScreen() {
           onPress={() => router.push('/new-share/records')}
         />
       </ListGroup>
-      <View style={styles.duration}>
-        <AppText variant="label">{t('pt.duration')}</AppText>
-        <SegmentedControl
-          label={t('pt.duration')}
-          value={days}
-          onChange={setDays}
-          options={[1, 7, 30].map((n) => ({
-            value: n,
-            label: n === 1 ? t('pt.oneDay') : t('pt.days', { n }),
-          }))}
+      {isPackage ? (
+        <TextField
+          label={t('share.concern')}
+          value={concern}
+          onChangeText={setConcern}
+          multiline
+          maxLength={2000}
         />
-        <AppText variant="label" color={colors.slate}>
-          {t('share.endsOn', { date: date(new Date(openedAt + days * DAY_MS).toISOString()) })}
-        </AppText>
-      </View>
-      <TextField label={t('pt.purpose')} value={purpose} onChangeText={setPurpose} returnKeyType="done" />
+      ) : (
+        <>
+          <View style={styles.duration}>
+            <AppText variant="label">{t('pt.duration')}</AppText>
+            <SegmentedControl
+              label={t('pt.duration')}
+              value={days}
+              onChange={setDays}
+              options={[1, 7, 30].map((n) => ({
+                value: n,
+                label: n === 1 ? t('pt.oneDay') : t('pt.days', { n }),
+              }))}
+            />
+            <AppText variant="label" color={colors.slate}>
+              {t('share.endsOn', { date: date(new Date(openedAt + days * DAY_MS).toISOString()) })}
+            </AppText>
+          </View>
+          <TextField label={t('pt.purpose')} value={purpose} onChangeText={setPurpose} returnKeyType="done" />
+        </>
+      )}
       <View style={styles.footer}>
         <AppText variant="label" color={colors.slate} style={styles.centred}>
           {t('pt.revokeNote')}
@@ -80,11 +99,11 @@ export default function NewShareScreen() {
           </AppText>
         ) : null}
         <Button
-          label={t('pt.shareBtn')}
+          label={t(isPackage ? 'share.sendPackage' : 'pt.shareBtn')}
           icon={Share2}
           onPress={submit}
           loading={create.isPending}
-          disabled={nothingChosen}
+          disabled={nothingChosen || (isPackage && (!recordIds || !concern.trim()))}
         />
       </View>
     </SubPage>

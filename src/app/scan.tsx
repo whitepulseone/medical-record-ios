@@ -60,7 +60,7 @@ export default function ScanScreen() {
       <View style={styles.header}>
         <RoundButton icon={X} label={t('common.cancel')} color={text} onPress={() => router.back()} />
         <AppText variant="headline" accessibilityRole="header" color={text} style={styles.title}>
-          {t(type === 'prescription' ? 'upload.scanPrescription' : 'upload.scanLab')}
+          {t(type === 'prescription' ? 'upload.scanPrescription' : type === 'lab-report' ? 'upload.scanLab' : 'upload.scanDocument')}
         </AppText>
         {permission?.granted ? (
           <RoundButton

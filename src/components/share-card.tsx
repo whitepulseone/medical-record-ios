@@ -21,6 +21,9 @@ interface Props {
 export function ShareCard({ share, onStop, stopping }: Props) {
   const { t, date } = useT();
   const active = share.status === 'active';
+  const about = [share.isPackage ? t('share.package') : share.purpose, share.recordCount ? t('share.records', { n: share.recordCount }) : null]
+    .filter(Boolean)
+    .join(' · ');
   const when = {
     active: () => t('pt.until', { date: date(share.expiresAt) }),
     expired: () => t('share.endedOn', { date: date(share.expiresAt) }),
@@ -35,7 +38,7 @@ export function ShareCard({ share, onStop, stopping }: Props) {
             {share.clinic.name}
           </AppText>
           <AppText variant="label" color={colors.slate}>
-            {`${share.clinic.city} · ${share.purpose}`}
+            {[share.clinic.city, about].filter(Boolean).join(' · ')}
           </AppText>
           <View style={styles.status}>
             <StatusBadge status={share.status} />
