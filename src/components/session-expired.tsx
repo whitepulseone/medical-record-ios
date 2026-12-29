@@ -2,16 +2,15 @@ import { Heart, Lock } from 'lucide-react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { signIn } from '@/state/session';
 import { useT } from '@/state/settings';
 import { colors, spacing } from '@/theme';
 
 import { AppText } from './app-text';
 import { Backdrop } from './backdrop';
-import { Button } from './button';
 import { EmergencyBanner } from './emergency-banner';
 import { IconTile } from './icon-tile';
 import { MessageState } from './message-state';
+import { SignInForm } from './sign-in-form';
 
 export function SessionExpired() {
   const { t } = useT();
@@ -20,6 +19,8 @@ export function SessionExpired() {
     <View style={styles.page}>
       <Backdrop />
       <ScrollView
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.content,
           { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + spacing.lg },
@@ -33,7 +34,7 @@ export function SessionExpired() {
         <View accessibilityRole="alert" style={styles.message}>
           <MessageState large icon={Lock} title={t('session.title')} message={t('session.desc')} />
         </View>
-        <Button label={t('auth.signIn')} onPress={signIn} />
+        <SignInForm />
         <EmergencyBanner />
       </ScrollView>
     </View>

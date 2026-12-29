@@ -16,6 +16,10 @@ export default function ProfileLayout() {
       <Stack.Screen name="export" options={{ title: t('export.title') }} />
       <Stack.Screen name="export-period" options={{ title: t('export.period') }} />
       <Stack.Screen name="correction" options={{ title: t('pt.correction') }} />
+      <Stack.Screen name="link-code" options={{ title: t('prof.linkCodeTitle') }} />
+      <Stack.Screen name="appointments" options={{ title: t('appt.title') }} />
+      <Stack.Screen name="reminders" options={{ title: t('prof.reminders') }} />
+      <Stack.Screen name="family" options={{ title: t('prof.familyIncoming') }} />
     </Stack>
   );
 }

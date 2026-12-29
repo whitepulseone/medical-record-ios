@@ -1,6 +1,7 @@
 import { onlineManager } from '@tanstack/react-query';
 import { create } from 'zustand';
 
+import { CheckPendingError } from '@/data/errors';
 import { waitUntilOnline } from '@/data/online';
 import { queryClient } from '@/data/query-client';
 import { repository } from '@/data/repository';
@@ -12,15 +13,31 @@ interface UploadState {
   type: DocumentType;
   /** The date on the document, or null until one is picked, which means today. */
   date: string | null;
+  /** The patient doesn't know the date on the document. */
+  dateUnknown: boolean;
   file: DocumentFile | null;
   status: 'idle' | 'working' | 'done' | 'failed';
   /** 0 uploading, 1 checking the file, 2 reading or saving it. */
   step: number;
   /** Why it failed. */
   error: unknown;
+  /** The server has the file, but its safety check is still running. */
+  stillChecking: boolean;
+  /** Getting a chosen file ready, before the upload starts. */
+  preparing: boolean;
 }
 
-const initial: UploadState = { type: 'prescription', date: null, file: null, status: 'idle', step: 0, error: null };
+const initial: UploadState = {
+  type: 'prescription',
+  date: null,
+  dateUnknown: false,
+  file: null,
+  status: 'idle',
+  step: 0,
+  error: null,
+  stillChecking: false,
+  preparing: false,
+};
 
 /** Kept outside the Upload screen, so an upload carries on when the person opens another tab. */
 export const useUpload = create<UploadState>()(() => initial);
@@ -33,7 +50,7 @@ export function startUpload(file: DocumentFile) {
 }
 
 export async function retryUpload() {
-  const { type, date, file } = useUpload.getState();
+  const { type, date, dateUnknown, file } = useUpload.getState();
   if (!file) return;
   controller?.abort();
   const { signal } = (controller = new AbortController());
@@ -43,11 +60,11 @@ export async function retryUpload() {
   };
 
   const send = async () => {
-    update({ status: 'working', step: 0, error: null });
+    update({ status: 'working', step: 0, error: null, stillChecking: false });
     await waitUntilOnline(signal);
     try {
       await repository.uploadDocument(
-        { type, date: date ?? toDay(new Date()), file },
+        { type, date: dateUnknown ? null : (date ?? toDay(new Date())), file },
         { signal, onStep: (step) => update({ step }) },
       );
     } catch (error) {
@@ -57,14 +74,19 @@ export async function retryUpload() {
     }
   };
 
+  const refresh = () =>
+    ['timeline', 'shareable-records', 'notifications'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
   try {
     await send();
     update({ status: 'done' });
-    queryClient.invalidateQueries({ queryKey: ['timeline'] });
-    queryClient.invalidateQueries({ queryKey: ['shareable-records'] });
-    queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    refresh();
   } catch (error) {
-    update({ status: 'failed', error });
+    if (error instanceof CheckPendingError) {
+      update({ status: 'done', stillChecking: true });
+      refresh();
+    } else {
+      update({ status: 'failed', error });
+    }
   }
 }
 

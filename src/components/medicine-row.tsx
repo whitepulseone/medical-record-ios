@@ -14,7 +14,7 @@ export function MedicineRow({ medicine, detail, status }: { medicine: Medicine; 
       <IconTile icon={Pill} />
       <View style={styles.text}>
         <AppText variant="bodyStrong" lang="en">
-          {`${medicine.name} ${medicine.strength}`}
+          {`${medicine.name} ${medicine.strength}`.trim()}
         </AppText>
         <AppText variant="label" color={colors.slate}>
           {detail}

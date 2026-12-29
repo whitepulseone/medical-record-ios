@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
-import { Download, FileText, Languages, PencilLine, ShieldCheck } from 'lucide-react-native';
+import { Bell, CalendarDays, Download, FileText, KeyRound, Languages, PencilLine, ShieldCheck, Users } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
@@ -13,6 +13,7 @@ import { Screen } from '@/components/screen';
 import { links } from '@/data/links';
 import { repository } from '@/data/repository';
 import type { Patient } from '@/data/types';
+import { useAccount } from '@/data/use-account';
 import { LANGS } from '@/i18n';
 import { signOut } from '@/state/session';
 import { useT } from '@/state/settings';
@@ -23,6 +24,7 @@ import { confirmDestructive } from '@/utils/dialogs';
 export default function ProfileScreen() {
   const { t, lang } = useT();
   const patient = useQuery({ queryKey: ['patient'], queryFn: repository.getPatient });
+  const email = useAccount().data?.email;
 
   const askToSignOut = () =>
     confirmDestructive({
@@ -39,7 +41,13 @@ export default function ProfileScreen() {
       <View style={styles.groups}>
         {patient.isPending ? <LoadingState rows={1} /> : null}
         {patient.isError ? <ErrorState error={patient.error} onRetry={() => patient.refetch()} /> : null}
-        {patient.data ? <PatientDetails patient={patient.data} /> : null}
+        {patient.data ? <PatientDetails patient={patient.data} email={email} /> : null}
+        <ListGroup title={t('prof.tab.account')}>
+          <NavRow icon={KeyRound} label={t('prof.linkCode')} onPress={() => router.push('/profile/link-code')} />
+          <NavRow icon={CalendarDays} label={t('appt.title')} onPress={() => router.push('/profile/appointments')} />
+          <NavRow icon={Bell} label={t('prof.reminders')} onPress={() => router.push('/profile/reminders')} />
+          <NavRow icon={Users} label={t('prof.familyIncoming')} onPress={() => router.push('/profile/family')} />
+        </ListGroup>
         <ListGroup title={t('prof.yourRecords')}>
           <NavRow icon={Download} label={t('pt.export')} onPress={() => router.push('/profile/export')} />
           <NavRow icon={PencilLine} label={t('pt.correction')} onPress={() => router.push('/profile/correction')} />
@@ -63,7 +71,7 @@ export default function ProfileScreen() {
   );
 }
 
-function PatientDetails({ patient }: { patient: Patient }) {
+function PatientDetails({ patient, email }: { patient: Patient; email?: string }) {
   const { t, date } = useT();
   return (
     <>
@@ -73,13 +81,16 @@ function PatientDetails({ patient }: { patient: Patient }) {
           <AppText variant="title" lang="en">
             {patient.name}
           </AppText>
-          <AppText color={colors.slate}>{t('common.age', { n: ageInYears(patient.dob) })}</AppText>
+          {patient.dob ? (
+            <AppText color={colors.slate}>{t('common.age', { n: ageInYears(patient.dob) })}</AppText>
+          ) : null}
         </View>
       </View>
       <ListGroup>
         <InfoRow label={t('pt.patientId')} value={patient.id} />
-        <InfoRow label={t('pt.dob')} value={date(patient.dob)} />
-        <InfoRow label={t('pt.phone')} value={patient.phone} />
+        {patient.dob ? <InfoRow label={t('pt.dob')} value={date(patient.dob)} /> : null}
+        {patient.phone ? <InfoRow label={t('pt.phone')} value={patient.phone} /> : null}
+        {email ? <InfoRow label={t('share.email')} value={email} /> : null}
       </ListGroup>
     </>
   );

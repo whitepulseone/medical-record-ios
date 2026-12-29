@@ -27,6 +27,7 @@ export default function TimelineScreen() {
     { value: 'visit', label: t('ov.f.visit') },
     { value: 'prescription', label: t('ov.f.prescription') },
     { value: 'lab', label: t('ov.f.lab') },
+    { value: 'document', label: t('ov.f.document') },
     { value: 'upload', label: t('export.upload') },
   ];
   return (
@@ -67,7 +68,7 @@ function Records({ entries }: { entries: Entry[] }) {
 
   const found = entries.filter((entry) => {
     const inFilter = filter === 'all' || (filter === 'upload' ? entry.uploadedAt : entry.type === filter);
-    return inFilter && matchesSearch(entry, query.trim(), t(`type.${entry.type}`));
+    return inFilter && matchesSearch(entry, query.trim(), t);
   });
 
   if (found.length === 0) {
@@ -84,7 +85,7 @@ function Records({ entries }: { entries: Entry[] }) {
   return groupByMonth(found).map(({ month, records }) => (
     <View key={month} style={styles.month}>
       <AppText variant="label" color={colors.slate} accessibilityRole="header" style={styles.heading}>
-        {date(`${month}-01`, { month: 'long', year: 'numeric' })}
+        {month ? date(`${month}-01`, { month: 'long', year: 'numeric' }) : t('record.noDate')}
       </AppText>
       <RecordList entries={records} onPressEntry={openRecord} />
     </View>

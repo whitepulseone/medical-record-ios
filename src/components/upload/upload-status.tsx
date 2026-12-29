@@ -8,6 +8,8 @@ import { Backdrop } from '@/components/backdrop';
 import { Button } from '@/components/button';
 import { MessageState } from '@/components/message-state';
 import { OfflineBanner } from '@/components/offline-banner';
+import { categoryOf } from '@/data/document-kinds';
+import { FileRejectedError } from '@/data/errors';
 import { useOnline } from '@/data/online';
 import { useT } from '@/state/settings';
 import { openWholeTimeline } from '@/state/timeline-filter';
@@ -33,7 +35,12 @@ export function UploadStatus() {
 function useSteps() {
   const { t } = useT();
   const { type, status, step } = useUpload();
-  const labels = [t('pt.step1'), t('pt.step2'), t(type === 'prescription' ? 'pt.step3' : 'pt.step3lab')];
+  const category = categoryOf(type);
+  const labels = [
+    t('pt.step1'),
+    t('pt.step2'),
+    t(category === 'prescription' ? 'pt.step3' : category === 'lab-report' ? 'pt.step3lab' : 'dt.step3'),
+  ];
   const current = status === 'failed' ? 'failed' : 'active';
   return labels.map((label, i): UploadStep => ({
     label,
@@ -48,7 +55,7 @@ function Working() {
   const steps = useSteps();
   // Only prescriptions are checked by a doctor.
   const notes = online
-    ? [type === 'prescription' ? t('pt.reviewNote') : null, t('upload.leaveNote')]
+    ? [categoryOf(type) === 'prescription' ? t('pt.reviewNote') : null, t('upload.leaveNote')]
     : [t('offline.uploadWaits')];
   return (
     <>
@@ -60,14 +67,17 @@ function Working() {
           {notes.filter(Boolean).join(' ')}
         </AppText>
       </View>
-      <Button variant="quietRed" label={t('upload.cancel')} onPress={dropFile} />
+      {/* Once the file is on the server, cancelling here wouldn't stop it from reaching the records. */}
+      {step === 0 ? <Button variant="quietRed" label={t('upload.cancel')} onPress={dropFile} /> : null}
     </>
   );
 }
 
 function Done() {
   const { t } = useT();
-  const needsReview = useUpload((s) => s.type) === 'prescription';
+  const { type, stillChecking } = useUpload();
+  const category = categoryOf(type);
+  const needsReview = category === 'prescription' && !stillChecking;
   return (
     <>
       <View accessibilityLiveRegion="polite">
@@ -75,11 +85,19 @@ function Done() {
           large
           icon={ShieldCheck}
           tone="solid"
-          title={t('pt.done')}
-          message={needsReview ? t('pt.reviewNote') : undefined}
+          title={t(stillChecking ? 'upload.received' : 'pt.done')}
+          message={
+            stillChecking
+              ? t('upload.receivedDesc')
+              : needsReview
+                ? t('pt.reviewNote')
+                : category === 'other'
+                  ? t('dt.stored')
+                  : undefined
+          }
         />
       </View>
-      <DocumentCard status={needsReview ? 'pendingReview' : 'patientUpload'} />
+      <DocumentCard status={stillChecking ? undefined : needsReview ? 'pendingReview' : 'patientUpload'} />
       {needsReview ? (
         <UploadSteps
           title={t('upload.next')}
@@ -106,7 +124,8 @@ function Done() {
 
 function Failed() {
   const { t } = useT();
-  const step = useUpload((s) => s.step);
+  const { step, error } = useUpload();
+  const refused = error instanceof FileRejectedError;
   return (
     <>
       <View accessibilityRole="alert">
@@ -115,13 +134,13 @@ function Failed() {
           icon={CloudOff}
           tone="danger"
           title={t('upload.failed')}
-          message={t(step === 0 ? 'upload.failedDesc' : 'common.error')}
+          message={t(refused ? 'upload.refused' : step === 0 ? 'upload.failedDesc' : 'common.error')}
         />
       </View>
       <DocumentCard status="notUploaded" />
       <UploadSteps steps={useSteps()} />
       <View style={styles.actions}>
-        <Button icon={RotateCcw} label={t('common.retry')} onPress={retryUpload} />
+        {refused ? null : <Button icon={RotateCcw} label={t('common.retry')} onPress={retryUpload} />}
         <Button variant="secondary" label={t('upload.different')} onPress={dropFile} />
       </View>
     </>

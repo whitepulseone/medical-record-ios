@@ -19,6 +19,12 @@ export function clearTimelineFilter() {
   useTimelineFilter.setState(initial);
 }
 
+/** Opens Timeline showing one kind of record. */
+export function openTimeline(filter: RecordFilter) {
+  useTimelineFilter.setState({ ...initial, filter });
+  router.dismissTo('/timeline');
+}
+
 /** Opens Timeline with nothing filtered out, so a record that was just added is always there. */
 export function openWholeTimeline() {
   clearTimelineFilter();

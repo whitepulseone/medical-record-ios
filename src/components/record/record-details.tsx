@@ -13,13 +13,16 @@ import { useAvailableClinics } from '@/data/use-sharing';
 import type { Lang } from '@/i18n';
 import { useT } from '@/state/settings';
 import { colors, spacing } from '@/theme';
+import { entryTitle } from '@/utils/entries';
 
 import { RecordSection } from './record-section';
 import { VersionHistory } from './version-history';
 
 export function RecordDetails({ entry }: { entry: Entry }) {
   const { t, date } = useT();
-  const { type, status, title, summary, clinic, author, medicines = [], versions = [] } = entry;
+  const { type, status, summary, clinic, author, medicines = [], versions = [] } = entry;
+  const title = entryTitle(entry, t);
+  const titleLang = entry.documentKind ? undefined : 'en';
   const isPrescription = type === 'prescription';
   const latest = versions.length > 1 ? versions[versions.length - 1] : undefined;
   // With every clinic already shared with, there is nobody to choose.
@@ -29,7 +32,7 @@ export function RecordDetails({ entry }: { entry: Entry }) {
     <View style={styles.page}>
       <View style={styles.title}>
         {/* Titles and notes are written by the clinic and are not translated. */}
-        <AppText variant="display" lang="en" accessibilityRole="header">
+        <AppText variant="display" lang={titleLang} accessibilityRole="header">
           {title}
         </AppText>
         <StatusBadge status={status} />
@@ -57,11 +60,11 @@ export function RecordDetails({ entry }: { entry: Entry }) {
       ) : null}
 
       <AppCard style={styles.facts}>
-        <Fact label={t('record.clinicalDate')} value={date(entry.clinicalDate)} />
+        <Fact label={t('record.clinicalDate')} value={entry.clinicalDate ? date(entry.clinicalDate) : t('record.noDate')} />
         {clinic ? (
-          <Fact label={t(`type.${type}`)} value={title} lang="en" />
+          <Fact label={t(`type.${type}`)} value={title} lang={titleLang} />
         ) : (
-          <Fact label={t('pt.docType')} value={t(`type.${type}`)} />
+          <Fact label={t('pt.docType')} value={entry.documentKind ? title : t(`type.${type}`)} />
         )}
         {author ? (
           <Fact

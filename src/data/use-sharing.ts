@@ -12,7 +12,8 @@ export function useShares() {
 export function useAvailableClinics() {
   const shares = useShares();
   const clinics = useQuery({ queryKey: ['clinics'], queryFn: repository.getClinics });
-  const sharedWith = new Set(shares.data?.filter((s) => s.status === 'active').map((s) => s.clinic.id));
+  // A pre-visit package is not ongoing sharing, so it doesn't stop a new share with that clinic.
+  const sharedWith = new Set(shares.data?.filter((s) => s.status === 'active' && !s.isPackage).map((s) => s.clinic.id));
   return {
     data: shares.data && clinics.data?.filter((clinic) => !sharedWith.has(clinic.id)),
     isError: shares.isError || clinics.isError,
@@ -25,6 +26,14 @@ export function useCreateShare() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: repository.createShare,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: sharesKey }),
+  });
+}
+
+export function useCreatePackage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: repository.createPackage,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: sharesKey }),
   });
 }

@@ -1,4 +1,4 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, type Href } from 'expo-router';
 import { Bell } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -8,11 +8,25 @@ import { ListGroup } from '@/components/list-group';
 import { ErrorState, LoadingState, MessageState } from '@/components/message-state';
 import { NotificationRow } from '@/components/notification-row';
 import { SubPage } from '@/components/sub-page';
-import type { AppNotification } from '@/data/types';
+import type { AppNotification, UpdateKind } from '@/data/types';
 import { useMarkNotificationsRead, useNotifications } from '@/data/use-notifications';
 import { useT } from '@/state/settings';
 import { colors, spacing } from '@/theme';
 import { openRecord } from '@/utils/open-record';
+
+/** Where each piece of news is about. The others are about the timeline. */
+const updatePages: Partial<Record<UpdateKind, Href>> = {
+  documentRejected: '/upload',
+  exportReady: '/profile/export',
+  requestDecided: '/profile',
+  accountLinked: '/profile',
+  familyAccepted: '/sharing',
+  familyEnded: '/sharing',
+  doctorOpened: '/sharing',
+  appointmentConfirmed: '/',
+  appointmentCancelled: '/',
+  appointmentReminder: '/',
+};
 
 function openPage(item: AppNotification) {
   switch (item.kind) {
@@ -21,6 +35,9 @@ function openPage(item: AppNotification) {
       return router.dismissTo('/');
     case 'shareEnded':
       return router.navigate('/sharing');
+    case 'update':
+      if (item.recordId) return openRecord({ id: item.recordId });
+      return router.navigate(updatePages[item.update] ?? '/timeline');
     default:
       return openRecord({ id: item.recordId });
   }

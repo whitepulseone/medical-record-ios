@@ -1,9 +1,10 @@
-import { FlaskConical, Pill, Stethoscope, type LucideIcon } from 'lucide-react-native';
+import { FileText, FlaskConical, Pill, Stethoscope, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Entry, EntryType } from '@/data/types';
 import { useT } from '@/state/settings';
 import { colors, spacing } from '@/theme';
+import { entryTitle } from '@/utils/entries';
 
 import { AppCard } from './app-card';
 import { AppText } from './app-text';
@@ -14,6 +15,7 @@ const typeIcons: Record<EntryType, { icon: LucideIcon; tone: Tone }> = {
   visit: { icon: Stethoscope, tone: 'teal' },
   prescription: { icon: Pill, tone: 'amber' },
   lab: { icon: FlaskConical, tone: 'sky' },
+  document: { icon: FileText, tone: 'neutral' },
 };
 
 /** A card of record rows. Leave out `onPressEntry` when the rows don't open anything. */
@@ -45,8 +47,8 @@ function RecordRow({ entry, divider, onPress }: { entry: Entry; divider: boolean
       <View style={styles.content}>
         <View style={styles.text}>
           {/* Record titles are written by the clinic and are not translated. */}
-          <AppText variant="bodyStrong" lang="en">
-            {entry.title}
+          <AppText variant="bodyStrong" lang={entry.documentKind ? undefined : 'en'}>
+            {entryTitle(entry, t)}
           </AppText>
           {entry.clinic ? (
             <AppText variant="label" color={colors.slate}>
@@ -54,7 +56,7 @@ function RecordRow({ entry, divider, onPress }: { entry: Entry; divider: boolean
             </AppText>
           ) : null}
           <AppText variant="label" color={colors.slate}>
-            {date(entry.clinicalDate)}
+            {entry.clinicalDate ? date(entry.clinicalDate) : t('record.noDate')}
           </AppText>
           {entry.uploadedAt ? (
             <AppText variant="label" color={colors.slate}>

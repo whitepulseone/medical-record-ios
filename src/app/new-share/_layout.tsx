@@ -1,10 +1,13 @@
+import { useQuery } from '@tanstack/react-query';
 import { Redirect, router, Stack, useGlobalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { X } from 'lucide-react-native';
+import { useState } from 'react';
 import { Platform, Pressable, StyleSheet } from 'react-native';
 
 import { ErrorState, OfflineState } from '@/components/message-state';
 import { useOnline } from '@/data/online';
+import { repository } from '@/data/repository';
 import { useAvailableClinics } from '@/data/use-sharing';
 import { NewShareProvider } from '@/state/new-share';
 import { useT } from '@/state/settings';
@@ -13,9 +16,14 @@ import { stackHeader } from '@/theme/stack-header';
 
 export default function NewShareLayout() {
   const { t, lang } = useT();
-  const { recordId } = useGlobalSearchParams<{ recordId?: string }>();
+  const { recordId, mode } = useGlobalSearchParams<{ recordId?: string; mode?: 'package' }>();
+  // Read once: the pages inside the sheet have their own addresses, without `mode`.
+  const [isPackage] = useState(mode === 'package');
   const online = useOnline();
-  const clinics = useAvailableClinics();
+  const available = useAvailableClinics();
+  // A package can go to any clinic, also one the patient already shares with.
+  const all = useQuery({ queryKey: ['clinics'], queryFn: repository.getClinics, enabled: isPackage });
+  const clinics = isPackage ? { ...all, refetch: () => all.refetch() } : available;
 
   if (!clinics.data) {
     if (clinics.isError) return <ErrorState error={clinics.error} onRetry={clinics.refetch} />;
@@ -24,11 +32,11 @@ export default function NewShareLayout() {
   if (clinics.data.length === 0) return <Redirect href="/sharing" />;
 
   return (
-    <NewShareProvider clinics={clinics.data} recordId={recordId}>
+    <NewShareProvider isPackage={isPackage} clinics={clinics.data} recordId={recordId}>
       {/* An iPhone sheet leaves a dark strip behind the status bar. */}
       {Platform.OS === 'ios' ? <StatusBar style="light" /> : null}
       <Stack screenOptions={stackHeader(lang, colors.frost)}>
-        <Stack.Screen name="index" options={{ title: t('pt.newShare'), headerLeft: CloseButton }} />
+        <Stack.Screen name="index" options={{ title: t(isPackage ? 'share.package' : 'pt.newShare'), headerLeft: CloseButton }} />
         <Stack.Screen name="clinic" options={{ title: t('pt.clinic') }} />
         <Stack.Screen name="records" options={{ title: t('share.recordsLabel') }} />
       </Stack>

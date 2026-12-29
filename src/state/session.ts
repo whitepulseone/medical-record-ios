@@ -1,7 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { endSession, signInWithPassword } from '@/data/auth';
+import { isLive } from '@/data/config';
 import { ApiError } from '@/data/errors';
 import { queryClient } from '@/data/query-client';
 
@@ -14,19 +17,28 @@ interface Session {
   expired: boolean;
 }
 
+// The browser keeps tokens in memory only, so there a saved "signed in" would be wrong after reloading the page.
+const remembersSession = !isLive || Platform.OS !== 'web';
+
 /**
- * Stand-in until the real sign-in is connected: it only remembers that someone is signed in.
- * AsyncStorage is not encrypted, so the real tokens must go in the phone's secure storage instead.
+ * Only remembers that someone is signed in. AsyncStorage is not encrypted, so the tokens are in the phone's
+ * secure storage instead (`src/data/auth.ts`).
  */
 export const useSession = create<Session>()(
   persist((): Session => ({ signedIn: false, expired: false }), {
     name: 'session',
     storage: createJSONStorage(() => AsyncStorage),
+    merge: (saved, current) => (remembersSession ? { ...current, ...(saved as Session) } : current),
   }),
 );
 
-/** `src/app/_layout.tsx` then swaps Welcome for the app, and back again on sign-out. */
-export function signIn() {
+/**
+ * Checks the username and password with Keycloak. Throws `SignInError` when they are refused.
+ * Afterwards `src/app/_layout.tsx` swaps Welcome for the app, and back again on sign-out.
+ * Without a backend, any username and password open the sample account.
+ */
+export async function signIn(username: string, password: string) {
+  if (isLive) await signInWithPassword(username, password);
   useSession.setState({ signedIn: true, expired: false });
 }
 
@@ -41,6 +53,7 @@ export function expireSession() {
 
 function leave(session: Session) {
   useSession.setState(session);
+  if (isLive) endSession();
   // Don't keep this patient's records on the phone for the next person.
   resetUpload();
   clearTimelineFilter();
@@ -49,7 +62,10 @@ function leave(session: Session) {
 
 // 401 from any request means the session is over, whichever screen is open.
 function checkError(error: unknown) {
-  if (error instanceof ApiError && error.status === 401) expireSession();
+  if (!(error instanceof ApiError)) return;
+  if (error.status === 401) expireSession();
+  // There are new terms. Loading the account again brings up the page to accept them.
+  if (error.code === 'legal_acceptance_required') queryClient.invalidateQueries({ queryKey: ['account'] });
 }
 
 queryClient.getQueryCache().subscribe((event) => {

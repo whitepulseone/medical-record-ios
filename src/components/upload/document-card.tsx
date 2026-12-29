@@ -14,7 +14,7 @@ import { toDay } from '@/utils/dates';
 /** The document being added: a small picture, its type and date, then its size or a badge. */
 export function DocumentCard({ status }: { status?: Status }) {
   const { t, date } = useT();
-  const { type, date: day, file } = useUpload();
+  const { type, date: day, dateUnknown, file } = useUpload();
   if (!file) return null;
   const isPhoto = file.mimeType.startsWith('image/');
   const details = [
@@ -30,9 +30,9 @@ export function DocumentCard({ status }: { status?: Status }) {
         <IconTile icon={FileText} size={60} />
       )}
       <View style={styles.text}>
-        <AppText variant="headline">{t(`type.${type}`)}</AppText>
+        <AppText variant="headline">{t(`doc.${type}`)}</AppText>
         <AppText variant="label" color={colors.slate}>
-          {`${t('pt.docDate')} · ${date(day ?? toDay(new Date()))}`}
+          {`${t('pt.docDate')} · ${dateUnknown ? t('record.noDate') : date(day ?? toDay(new Date()))}`}
         </AppText>
         {status ? (
           <StatusBadge status={status} />
