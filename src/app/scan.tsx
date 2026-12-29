@@ -34,9 +34,20 @@ export default function ScanScreen() {
     if (mustAsk) requestPermission().finally(() => setAsked(true));
   }, [mustAsk, requestPermission]);
 
+  // Aborted when the scanner closes, by X or otherwise, so a photo still being got ready is dropped.
+  const open = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    open.current = controller;
+    return () => controller.abort();
+  }, []);
+
   const add = async (getFile: () => Promise<DocumentFile | null>) => {
+    const signal = open.current?.signal;
     setBusy(true);
-    const added = await addDocument(getFile);
+    const added = await addDocument(getFile, signal);
+    // Already closed: going back again would leave the Upload tab.
+    if (signal?.aborted) return;
     setBusy(false);
     if (added) router.back();
   };

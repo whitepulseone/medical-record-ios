@@ -14,8 +14,9 @@ import type { Entry, HealthSummary } from '@/data/types';
 import { useT } from '@/state/settings';
 import { showToast } from '@/state/toast';
 import { openTimeline } from '@/state/timeline-filter';
+import { useToday } from '@/state/use-today';
 import { colors, spacing } from '@/theme';
-import { lastDays } from '@/utils/dates';
+import { fromDay, lastDays, toDay } from '@/utils/dates';
 import { openRecord } from '@/utils/open-record';
 
 /** Each group is capped on its own, so a new prescription is never pushed off by old medicines. */
@@ -97,12 +98,14 @@ export function MedicinesCard({ summary, entries }: { summary: HealthSummary; en
 function Adherence({ adherence: { medicineKey, takenDates } }: { adherence: NonNullable<HealthSummary['adherence']> }) {
   const { t } = useT();
   const queryClient = useQueryClient();
-  // Worked out from dates each time it is shown, so yesterday's tick never counts for today.
-  const days = lastDays(7).map((day) => takenDates.includes(day));
+  // `today` moves on at midnight and when the app comes back, so yesterday's tick never shows as today's.
+  const today = useToday();
+  const days = lastDays(7, fromDay(today)).map((day) => takenDates.includes(day));
   const takenToday = days[days.length - 1];
   const count = days.filter(Boolean).length;
   const toggle = useMutation({
-    mutationFn: () => repository.setMedicineTaken(medicineKey, !takenToday),
+    // Decided at the moment of the tap, for the date the server will record.
+    mutationFn: () => repository.setMedicineTaken(medicineKey, !takenDates.includes(toDay(new Date()))),
     onError: () => showToast(t('common.error')),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['health-summary'] }),
   });

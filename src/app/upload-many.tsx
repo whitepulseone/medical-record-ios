@@ -72,6 +72,8 @@ export default function UploadManyScreen() {
     const room = Math.max(MAX_FILES - rows.length, 0);
     setTooMany(files.length > room);
     const today = toDay(new Date());
+    // Files over the limit are never listed, so their copies are deleted now.
+    files.slice(room).forEach(discardCopy);
     const added: Row[] = files.slice(0, room).map((file, i) => ({
       key: `${Date.now()}-${i}-${file.name}`,
       file,
