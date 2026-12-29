@@ -48,6 +48,7 @@ export const levelColors = {
   inRange: { background: '#f0fdfa', text: '#115e59', dot: '#0d9488', bar: '#99f6e4' },
   borderline: { background: '#fffbeb', text: '#92400e', dot: '#f59e0b', bar: '#fde68a' },
   high: { background: '#fff1f2', text: '#9f1239', dot: '#e11d48', bar: '#fecdd3' },
+  low: { background: '#eff6ff', text: '#1e40af', dot: '#3b82f6', bar: '#bfdbfe' },
   noData: { background: '#f8fafc', text: '#475569', dot: '#94a3b8', bar: '#e2e8f0' },
 } as const;
 

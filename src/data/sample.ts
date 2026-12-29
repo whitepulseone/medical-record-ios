@@ -1,4 +1,6 @@
 // Fictional sample data, copied from the web prototype (src/data/seed.ts).
+import { lastDays } from '@/utils/dates';
+
 import type { AppNotification, Clinic, Entry, HealthSummary, Medicine, Patient, Share, Trends } from './types';
 
 const lakeside: Clinic = { id: 'C-02', name: 'Lakeside Medical Centre', city: 'Kandy' };
@@ -104,7 +106,8 @@ export const healthSummary: HealthSummary = {
   followUp: { date: '2027-03-02', reason: 'Hypertension review', doctor: 'Dr. K. Rajapaksha', clinicName: lakeside.name },
   readings: { date: '2026-12-02', systolic: 138, diastolic: 86, pulse: 72, weightKg: 75.8 },
   medicines: [amlodipine],
-  adherence: { medicineKey: amlodipine.id, days: [true, true, false, true, true, true, false] },
+  // Taken on 5 of the 6 days before today.
+  adherence: { medicineKey: amlodipine.id, takenDates: lastDays(7).filter((_, i) => i !== 2 && i !== 6) },
   treatmentStart: '2026-10-28',
   bloodPressure: [
     { date: '2026-10-28', systolic: 152, diastolic: 94 },

@@ -3,13 +3,14 @@ import { CryptoDigestAlgorithm, digest, randomUUID } from 'expo-crypto';
 import { api } from './api-client';
 import { categoryOf } from './document-kinds';
 import type { ApiUploadSession, DocumentStatus } from './api-types';
-import { FileRejectedError } from './errors';
+import { CheckPendingError, FileRejectedError } from './errors';
 import { putFile, readBytes } from './file-transfer';
 import type { Repository } from './repository';
 import type { DocumentFile } from './types';
 
 const POLL_MS = 1500;
 const MAX_POLLS = 80;
+const DUPLICATE_CHECK_MS = 8000;
 
 /** One key per chosen file. Trying again then carries on with the same document, instead of adding it twice. */
 const keys = new WeakMap<DocumentFile, string>();
@@ -57,17 +58,25 @@ async function waitForCheck(path: string, file: DocumentFile, signal: AbortSigna
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
     signal.throwIfAborted();
   }
-  throw new Error('The safety check is taking too long');
+  // The file is on the server. Sending it again would only add a second copy once the check catches up.
+  throw new CheckPendingError();
 }
 
 /** When this same file was uploaded before, by its checksum. Older servers can't tell, so they say null. */
 export async function findDuplicate(file: DocumentFile) {
+  // The check is a courtesy: on a slow connection, give up rather than hold up the upload.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), DUPLICATE_CHECK_MS);
   try {
     const sha = await sha256(await readBytes(file.uri));
-    const { duplicate } = await api<{ duplicate: { createdAt: string } | null }>(`/documents/duplicates?sha256=${sha}`);
+    const { duplicate } = await api<{ duplicate: { createdAt: string } | null }>(`/documents/duplicates?sha256=${sha}`, {
+      signal: controller.signal,
+    });
     return duplicate?.createdAt ?? null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

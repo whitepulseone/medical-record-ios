@@ -11,7 +11,7 @@ import { DateField } from '@/components/date-field';
 import { FilterChips } from '@/components/filter-chips';
 import { SubPage } from '@/components/sub-page';
 import type { DocumentKind } from '@/data/document-kinds';
-import { FileRejectedError } from '@/data/errors';
+import { CheckPendingError, FileRejectedError } from '@/data/errors';
 import { repository } from '@/data/repository';
 import type { DocumentFile } from '@/data/types';
 import type { TextKey } from '@/i18n';
@@ -19,13 +19,13 @@ import { useT } from '@/state/settings';
 import { colors, spacing } from '@/theme';
 import { stackHeader } from '@/theme/stack-header';
 import { toDay } from '@/utils/dates';
-import { fileProblem, pickPdfs, pickPhotos } from '@/utils/document-files';
+import { discardCopy, fileProblem, pickPdfs, pickPhotos } from '@/utils/document-files';
 
 /** As many as the web app takes in one batch. */
 const MAX_FILES = 50;
 const kinds: DocumentKind[] = ['prescription', 'lab-report', 'other'];
 
-type RowState = 'ready' | 'waiting' | 'uploading' | 'scanning' | 'done' | 'rejected' | 'failed';
+type RowState = 'ready' | 'waiting' | 'uploading' | 'scanning' | 'checking' | 'done' | 'rejected' | 'failed';
 
 interface Row {
   key: string;
@@ -46,8 +46,19 @@ export default function UploadManyScreen() {
   const [tooMany, setTooMany] = useState(false);
   const [sending, setSending] = useState(false);
   const controller = useRef<AbortController | null>(null);
-  // Leaving the screen stops the files that haven't started yet.
-  useEffect(() => () => controller.current?.abort(), []);
+  const latest = useRef(rows);
+  useEffect(() => {
+    latest.current = rows;
+  }, [rows]);
+  // Leaving the screen, signing out included, stops the files not sent yet and deletes the app's own copies,
+  // because they are medical documents.
+  useEffect(
+    () => () => {
+      controller.current?.abort();
+      latest.current.forEach(({ file }) => discardCopy(file));
+    },
+    [],
+  );
 
   const started = rows.some(({ state }) => state !== 'ready');
   const valid = rows.filter(({ problem }) => !problem);
@@ -85,15 +96,27 @@ export default function UploadManyScreen() {
           { signal, onStep: (step) => update(row.key, { state: step === 0 ? 'uploading' : 'scanning' }) },
         );
         update(row.key, { state: 'done' });
+        discardCopy(row.file);
       } catch (error) {
-        update(row.key, { state: error instanceof FileRejectedError ? 'rejected' : 'failed' });
+        if (error instanceof CheckPendingError) {
+          // On the server already: trying again would only add a second copy.
+          update(row.key, { state: 'checking' });
+          discardCopy(row.file);
+        } else if (error instanceof FileRejectedError) {
+          update(row.key, { state: 'rejected' });
+          discardCopy(row.file);
+        } else {
+          // Kept for "Try again".
+          update(row.key, { state: 'failed' });
+        }
       }
     }
     setSending(false);
     ['timeline', 'shareable-records', 'notifications'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
   };
 
-  const doneCount = valid.filter(({ state }) => state === 'done').length;
+  // Files still in the safety check have reached the server too.
+  const doneCount = valid.filter(({ state }) => state === 'done' || state === 'checking').length;
 
   return (
     <>
@@ -114,7 +137,10 @@ export default function UploadManyScreen() {
             row={row}
             editable={!started}
             onChange={(patch) => update(row.key, patch)}
-            onRemove={() => setRows((list) => list.filter(({ key }) => key !== row.key))}
+            onRemove={() => {
+              discardCopy(row.file);
+              setRows((list) => list.filter(({ key }) => key !== row.key));
+            }}
           />
         ))}
         <View style={styles.footer}>
@@ -141,6 +167,7 @@ const stateText: Record<Exclude<RowState, 'ready'>, TextKey> = {
   waiting: 'bulk.state.waiting',
   uploading: 'bulk.state.uploading',
   scanning: 'bulk.state.scanning',
+  checking: 'bulk.state.checking',
   done: 'bulk.state.done',
   rejected: 'bulk.state.rejected',
   failed: 'bulk.state.failed',

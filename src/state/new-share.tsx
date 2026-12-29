@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import { createContext, use, useState, type ReactNode } from 'react';
 
 import type { Clinic } from '@/data/types';
@@ -11,6 +12,8 @@ interface NewShareDraft {
   /** Null means all released records. */
   recordIds: string[] | null;
   setRecordIds: (ids: string[] | null) => void;
+  /** Made when the sheet opens: every try to send this package uses it. */
+  packageKey: string;
 }
 
 const NewShareContext = createContext<NewShareDraft | null>(null);
@@ -28,10 +31,13 @@ export function NewShareProvider({ isPackage, clinics: available, recordId, chil
   // Fixed when the sheet opens. Otherwise the chosen clinic would leave the list the moment it is shared with.
   const [clinics] = useState(available);
   const [clinic, setClinic] = useState(available[0]);
+  const [packageKey] = useState(randomUUID);
   // A package always names its records, so it starts with none chosen instead of all.
   const [recordIds, setRecordIds] = useState<string[] | null>(recordId ? [recordId] : isPackage ? [] : null);
   return (
-    <NewShareContext value={{ isPackage, clinics, clinic, setClinic, recordIds, setRecordIds }}>{children}</NewShareContext>
+    <NewShareContext value={{ isPackage, clinics, clinic, setClinic, recordIds, setRecordIds, packageKey }}>
+      {children}
+    </NewShareContext>
   );
 }
 

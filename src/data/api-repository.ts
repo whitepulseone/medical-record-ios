@@ -1,5 +1,4 @@
-import { randomUUID } from 'expo-crypto';
-
+import { isUpcoming } from '@/utils/appointments';
 import { toDay } from '@/utils/dates';
 import { rangeStart } from '@/utils/health';
 
@@ -178,10 +177,9 @@ export const apiRepository: Repository = {
     if (items.length !== recordIds.length) throw new Error('A chosen record can no longer be shared');
     await api('/sharing/grants', { body: { ...share, items } });
   },
-  createPackage: async ({ clinicId, recordIds, concern }) => {
+  createPackage: async ({ clinicId, recordIds, concern, idempotencyKey }) => {
     const items = await shareItemsFor(recordIds);
-    // The key makes a retried send return the same package instead of a second one.
-    await api('/sharing/grants/packages', { body: { clinicId, items, concern, idempotencyKey: randomUUID() } });
+    await api('/sharing/grants/packages', { body: { clinicId, items, concern, idempotencyKey } });
   },
   getFamily: async () => {
     const { outgoing, incoming } = await api<{ outgoing: ApiDelegation[]; incoming: ApiDelegation[] }>('/sharing/delegations');
@@ -210,7 +208,7 @@ export const apiRepository: Repository = {
   getAppointments: async () =>
     (await api<ApiFullAppointment[]>('/scheduling/me/appointments'))
       .map(toAppointment)
-      .filter(({ status }) => status === 'requested' || status === 'booked'),
+      .filter((appointment) => isUpcoming(appointment, new Date())),
   requestAppointment: async ({ clinicId, preferredDate, reason }) => {
     await api('/scheduling/me/appointment-requests', { body: { clinicId, preferredDate, reason: reason || undefined } });
   },

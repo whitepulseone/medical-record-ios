@@ -44,7 +44,9 @@ function AppointmentCard({ appointment }: { appointment: Appointment }) {
   const cancel = useMutation({
     mutationFn: repository.cancelAppointment,
     onError: () => showToast(t('common.error')),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: appointmentsKey }),
+    // Overview's follow-up card shows the booking too.
+    onSettled: () =>
+      Promise.all([appointmentsKey, ['health-summary']].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
   });
   const { start, preferredDate, clinicName, doctor, reason, status } = appointment;
   const when = start

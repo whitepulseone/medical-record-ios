@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, spacing } from '@/theme';
@@ -20,10 +21,19 @@ interface Props {
 /** Shared frame for the five tab screens: language switch and bell, large title, scrolling content. */
 export function Screen({ title, children, languageSwitch = true }: Props) {
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+  // Pull down to load everything on screen again, the bell included.
+  const refresh = async () => {
+    setRefreshing(true);
+    await queryClient.refetchQueries({ type: 'active' }).catch(() => {});
+    setRefreshing(false);
+  };
   return (
     <View style={styles.page}>
       <Backdrop />
       <ScrollView
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.teal} />}
         contentContainerStyle={[styles.content, { paddingTop: insets.top }]}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled">

@@ -19,7 +19,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default function NewShareScreen() {
   const { t, date } = useT();
-  const { isPackage, clinic, recordIds } = useNewShare();
+  const { isPackage, clinic, recordIds, packageKey } = useNewShare();
   const [days, setDays] = useState(7);
   const [purpose, setPurpose] = useState(() => t('pt.purposeDefault'));
   const [openedAt] = useState(() => Date.now());
@@ -42,7 +42,7 @@ export default function NewShareScreen() {
   const submit = () =>
     isPackage
       ? sendPackage.mutate(
-          { clinicId: clinic.id, recordIds: recordIds ?? [], concern: concern.trim() },
+          { clinicId: clinic.id, recordIds: recordIds ?? [], concern: concern.trim(), idempotencyKey: packageKey },
           { onSuccess: done(t('share.packageSent', { clinic: clinic.name })) },
         )
       : share.mutate(

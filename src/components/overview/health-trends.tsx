@@ -14,7 +14,7 @@ import type { ChartRange, HealthSummary, Trends } from '@/data/types';
 import type { TextKey } from '@/i18n';
 import { useT } from '@/state/settings';
 import { chartColors, colors, spacing } from '@/theme';
-import { chartRanges, heartRateLevel, level, type Level } from '@/utils/health';
+import { chartRanges, heartRateLevel, level, referenceLevel, type Level } from '@/utils/health';
 
 interface Trend {
   key: string;
@@ -125,8 +125,6 @@ function buildTrends({ points, reference }: Trends, { latest }: HealthSummary, t
     if (overviewCodes.has(code) || !list?.length) continue;
     const test = labTests[code];
     const ref = reference[code];
-    const last = list[list.length - 1].value;
-    const outside = ref && ((ref.max !== undefined && last > ref.max) || (ref.min !== undefined && last < ref.min));
     trends.push({
       key: code,
       title: test?.label ?? code,
@@ -136,7 +134,7 @@ function buildTrends({ points, reference }: Trends, { latest }: HealthSummary, t
       source: list.some(({ verified }) => verified) ? 'ov.src.lab' : 'ov.src.report',
       goodWhenDown: !goodWhenHigher.has(code),
       band: ref?.min !== undefined && ref.max !== undefined ? { from: ref.min, to: ref.max } : undefined,
-      level: outside ? 'borderline' : 'inRange',
+      level: ref ? referenceLevel(list[list.length - 1].value, ref) : 'inRange',
       series: [{ name: test?.label ?? code, color: chartColors.line, points: list }],
     });
   }

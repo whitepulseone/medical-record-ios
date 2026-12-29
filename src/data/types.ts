@@ -109,8 +109,8 @@ export interface HealthSummary {
   readings?: Readings;
   /** Checked by a doctor and not stopped. */
   medicines: Medicine[];
-  /** The first current medicine, and on which of the last 7 days it was taken, oldest first. */
-  adherence?: { medicineKey: string; days: boolean[] };
+  /** The first current medicine, and the days it was ticked as taken. Today is worked out when shown. */
+  adherence?: { medicineKey: string; takenDates: string[] };
   /** When the first current medicine was prescribed. The blood pressure chart starts there. */
   treatmentStart?: string;
   /** Every blood pressure reading, oldest first. */
@@ -161,6 +161,8 @@ export interface NewPackage {
   clinicId: string;
   recordIds: string[];
   concern: string;
+  /** The same for every try from one sheet, so a retry after a dropped connection can't send a second package. */
+  idempotencyKey: string;
 }
 
 type AccessStatus = 'invited' | 'active' | 'expired' | 'revoked';

@@ -16,5 +16,8 @@ export class ApiError extends Error {
 /** The safety check refused the file. Sending the same file again won't help. */
 export class FileRejectedError extends Error {}
 
+/** The server has the file, but its safety check hasn't finished in time. It will finish on its own. */
+export class CheckPendingError extends Error {}
+
 /** No record matches what the person chose to put in the PDF. */
 export class NothingToExportError extends Error {}

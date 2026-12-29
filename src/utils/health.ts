@@ -5,8 +5,8 @@ import { toDay } from './dates';
 
 // The same thresholds as the web app (apps/web/src/data/health.ts in the medical-record repo).
 
-/** `noData` means there is nothing to judge: never shown as "Normal". */
-export type Level = 'inRange' | 'borderline' | 'high' | 'noData';
+/** `noData` means there is nothing to judge: never shown as "Normal". `low` is below the usual range. */
+export type Level = 'inRange' | 'borderline' | 'high' | 'low' | 'noData';
 
 export function level(value: number, target: number, high: number): Level {
   if (value >= high) return 'high';
@@ -21,7 +21,14 @@ export function bloodPressureLevel({ systolic, diastolic }: BloodPressure): Leve
 /** 50 to 100 beats a minute is usual for adults at rest. */
 export function heartRateLevel(value: number | undefined): Level {
   if (value === undefined) return 'noData';
-  return value < 50 || value > 100 ? 'borderline' : 'inRange';
+  if (value < 50) return 'low';
+  return value > 100 ? 'borderline' : 'inRange';
+}
+
+/** Against a lab's reference range: below it is low, above it slightly high. */
+export function referenceLevel(value: number, { min, max }: { min?: number; max?: number }): Level {
+  if (min !== undefined && value < min) return 'low';
+  return max !== undefined && value > max ? 'borderline' : 'inRange';
 }
 
 /** Blood pressure since the first current medicine started, or all of it when that isn't known. */
@@ -31,7 +38,10 @@ export function bloodPressureSince({ bloodPressure, treatmentStart }: HealthSumm
   const since = sinceStart.length >= 2 ? sinceStart : bloodPressure;
   const now = bloodPressure[bloodPressure.length - 1];
   const start = since[0];
-  return { since, now, start, level: bloodPressureLevel(now), improving: since.length > 1 && now.systolic < start.systolic };
+  const change = { systolic: now.systolic - start.systolic, diastolic: now.diastolic - start.diastolic };
+  // Coming down only when the top number fell and the bottom one didn't rise.
+  const improving = since.length > 1 && change.systolic < 0 && change.diastolic <= 0;
+  return { since, now, start, change, level: bloodPressureLevel(now), improving };
 }
 
 export interface RiskPoint {
@@ -76,7 +86,9 @@ export function overall(summary: HealthSummary): { text: TextKey; level: Level }
   if (pressure?.level === 'high' || points.some((point) => point.level === 'high')) {
     return { text: 'ov.overall.attention', level: 'high' };
   }
-  if (pressure?.improving || pressure?.level === 'borderline') return { text: 'ov.overall.watch', level: 'borderline' };
+  if (pressure?.improving) return { text: 'ov.overall.watch', level: 'borderline' };
+  // Slightly high and not coming down: never called improving.
+  if (pressure?.level === 'borderline') return { text: 'ov.overall.borderline', level: 'borderline' };
   return { text: 'ov.overall.good', level: 'inRange' };
 }
 

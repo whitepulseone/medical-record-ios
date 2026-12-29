@@ -6,7 +6,7 @@ import type { Level } from '@/utils/health';
 
 import { AppText } from './app-text';
 
-/** "Normal", "Slightly high", "High" or "No data", in the matching colour. */
+/** "Normal", "Slightly high", "High", "Low" or "No data", in the matching colour. */
 export function LevelChip({ level, label }: { level: Level; label?: string }) {
   const { t } = useT();
   const { background, text, dot } = levelColors[level];

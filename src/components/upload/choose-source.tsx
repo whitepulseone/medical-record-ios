@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Camera, ChevronRight, FileText, Files, Image as ImageIcon, type LucideIcon } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppCard } from '@/components/app-card';
 import { AppText } from '@/components/app-text';
@@ -19,7 +19,7 @@ import { useAddDocument } from './use-add-document';
 
 export function ChooseSource() {
   const { t } = useT();
-  const { type, date, dateUnknown } = useUpload();
+  const { type, date, dateUnknown, preparing } = useUpload();
   const addDocument = useAddDocument();
   const today = toDay(new Date());
   return (
@@ -78,29 +78,42 @@ export function ChooseSource() {
             title={t('upload.scan')}
             hint={t('upload.scanHint')}
             onPress={() => router.push('/scan')}
+            disabled={preparing}
           />
           <SourceRow
             icon={ImageIcon}
             title={t('upload.photos')}
             hint={t('upload.photosHint')}
             onPress={() => addDocument(pickPhoto)}
+            disabled={preparing}
           />
           <SourceRow
             icon={FileText}
             title={t('upload.pdf')}
             hint={t('upload.pdfHint')}
             onPress={() => addDocument(pickPdf)}
+            disabled={preparing}
           />
           <SourceRow
             icon={Files}
             title={t('bulk.pickMany')}
             hint={t('bulk.pickManyHint')}
             onPress={() => router.push('/upload-many')}
+            disabled={preparing}
           />
         </AppCard>
-        <AppText variant="caption" color={colors.slate} style={styles.limit}>
-          {t('pt.pickHint')}
-        </AppText>
+        {preparing ? (
+          <View accessibilityLiveRegion="polite" style={styles.preparing}>
+            <ActivityIndicator color={colors.teal} />
+            <AppText variant="label" color={colors.slate}>
+              {t('upload.preparing')}
+            </AppText>
+          </View>
+        ) : (
+          <AppText variant="caption" color={colors.slate} style={styles.limit}>
+            {t('pt.pickHint')}
+          </AppText>
+        )}
       </View>
     </Screen>
   );
@@ -138,14 +151,17 @@ interface SourceRowProps {
   title: string;
   hint: string;
   onPress: () => void;
+  disabled?: boolean;
 }
 
-function SourceRow({ main, icon, title, hint, onPress }: SourceRowProps) {
+function SourceRow({ main, icon, title, hint, onPress, disabled }: SourceRowProps) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.source, !main && styles.divider, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.source, !main && styles.divider, pressed && styles.pressed, disabled && styles.disabled]}>
       <IconTile icon={icon} tone={main ? 'solid' : 'teal'} size={44} />
       <View style={styles.sourceText}>
         <AppText variant="bodyStrong">{title}</AppText>
@@ -201,4 +217,6 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: 'rgba(15,118,110,0.08)' },
   sourceText: { flex: 1, gap: 2 },
   limit: { textAlign: 'center' },
+  preparing: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  disabled: { opacity: 0.45 },
 });

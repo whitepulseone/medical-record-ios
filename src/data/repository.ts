@@ -1,4 +1,6 @@
 import { apiRepository } from './api-repository';
+import { isUpcoming } from '@/utils/appointments';
+import { toDay } from '@/utils/dates';
 import { rangeStart } from '@/utils/health';
 
 import { categoryOf, entryTypeOf } from './document-kinds';
@@ -125,7 +127,7 @@ let family: FamilyAccess[] = [];
 let doctorInvites: DoctorInvite[] = [];
 let appointments: Appointment[] = [];
 let reminderSettings: ReminderSettings = { reminders: true, channel: 'none' };
-let takenToday = false;
+let takenDates = new Set(healthSummary.adherence?.takenDates);
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -150,7 +152,7 @@ const sampleRepository: Repository = {
         .filter((reading) => reading.code === 'bp' && reading.value2 !== undefined)
         .map(({ takenAt, value, value2 }) => ({ date: takenAt, systolic: value, diastolic: value2! })),
     ].sort((a, b) => a.date.localeCompare(b.date)),
-    adherence: healthSummary.adherence && { ...healthSummary.adherence, days: [...healthSummary.adherence.days.slice(0, 6), takenToday] },
+    adherence: healthSummary.adherence && { ...healthSummary.adherence, takenDates: [...takenDates] },
   }),
   getTrends: async (range) => {
     const from = rangeStart(range);
@@ -167,7 +169,8 @@ const sampleRepository: Repository = {
     homeReadings = homeReadings.filter((reading) => reading.id !== id);
   },
   setMedicineTaken: async (_key, taken) => {
-    takenToday = taken;
+    const today = toDay(new Date());
+    takenDates = new Set([...takenDates].filter((day) => day !== today).concat(taken ? [today] : []));
   },
   getTimeline: async () => [...entries].sort(byClinicalDate),
   getRecord: async (id) => entries.find((entry) => entry.id === id) ?? null,
@@ -277,7 +280,7 @@ const sampleRepository: Repository = {
     doctorInvites = doctorInvites.map((invite) => (invite.id === id ? { ...invite, status: 'revoked' } : invite));
   },
   getLinkCode: async () => ({ code: 'K7Q2M9XD', expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString() }),
-  getAppointments: async () => appointments.filter(({ status }) => status === 'requested' || status === 'booked'),
+  getAppointments: async () => appointments.filter((appointment) => isUpcoming(appointment, new Date())),
   requestAppointment: async ({ clinicId, preferredDate, reason }) => {
     const clinic = clinics.find((c) => c.id === clinicId);
     appointments = [

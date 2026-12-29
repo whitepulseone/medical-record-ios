@@ -161,18 +161,13 @@ export function toHealthSummary(
     followUp: toFollowUp(summary, appointments, clinics, now),
     readings: toReadings(series),
     medicines: current.map((medicine) => toMedicine(medicine.key, (field) => medicine[field])),
-    adherence: first && { medicineKey: first.key, days: lastWeek(now).map((day) => !!first.takenDates?.includes(day)) },
+    adherence: first && { medicineKey: first.key, takenDates: first.takenDates ?? [] },
     treatmentStart: first?.source?.documentDate ?? undefined,
     bloodPressure: series.flatMap(({ code, value, value2, date }) =>
       code === 'bp' && value2 !== undefined && date ? [{ date: day(date), systolic: value, diastolic: value2 }] : [],
     ),
     latest: toLatest(observations, series),
   };
-}
-
-/** The last 7 days, oldest first, in the phone's time zone. */
-function lastWeek(now: Date) {
-  return Array.from({ length: 7 }, (_, i) => toDay(new Date(now.getTime() - (6 - i) * 24 * 60 * 60 * 1000)));
 }
 
 const day = (date: string) => date.slice(0, 10);
@@ -189,7 +184,8 @@ function toFollowUp(
     .sort((a, b) => a.start!.localeCompare(b.start!))[0];
   if (booked) {
     return {
-      date: day(booked.start!),
+      // The day in the phone's time zone, like the time shown beside it.
+      date: toDay(new Date(booked.start!)),
       at: booked.start!,
       reason: booked.reason,
       doctor: booked.clinicianName ?? undefined,

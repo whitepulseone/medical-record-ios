@@ -1,7 +1,7 @@
 import { repository } from '@/data/repository';
 import type { DocumentFile } from '@/data/types';
 import { useT } from '@/state/settings';
-import { startUpload } from '@/state/upload';
+import { startUpload, useUpload } from '@/state/upload';
 import { askToConfirm, showError } from '@/utils/dialogs';
 import { discardCopy, fileProblem } from '@/utils/document-files';
 
@@ -9,6 +9,8 @@ import { discardCopy, fileProblem } from '@/utils/document-files';
 export function useAddDocument() {
   const { t, date } = useT();
   return async (getFile: () => Promise<DocumentFile | null>) => {
+    // A second file while the first is still being got ready would cancel the first one's upload.
+    if (useUpload.getState().preparing) return false;
     try {
       const file = await getFile();
       if (!file) return false;
@@ -17,8 +19,9 @@ export function useAddDocument() {
         showError(t(problem));
         return false;
       }
-      // The same file already in the records: ask before saving a second copy.
-      const uploadedOn = await repository.findDuplicate(file);
+      // The same file already in the records: ask before saving a second copy. The screen shows it is busy meanwhile.
+      useUpload.setState({ preparing: true });
+      const uploadedOn = await repository.findDuplicate(file).finally(() => useUpload.setState({ preparing: false }));
       if (uploadedOn) {
         const again = await askToConfirm({
           title: t('upload.duplicateTitle'),

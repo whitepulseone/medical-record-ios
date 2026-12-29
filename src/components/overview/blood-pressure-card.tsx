@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ArrowDown, ArrowUp, Plus } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, ArrowUpDown, Plus } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppCard } from '@/components/app-card';
@@ -28,7 +28,8 @@ export function BloodPressureCard({ summary }: { summary: HealthSummary }) {
         <AppText variant="title" accessibilityRole="header">
           {pressure?.improving ? t('ov.bpHeadline') : t('ov.bp')}
         </AppText>
-        {medicine && followUp ? (
+        {/* It says readings are above target, so only when they are. */}
+        {medicine && followUp && pressure && pressure.level !== 'inRange' ? (
           <AppText color={colors.slate}>{t('ov.bpText', { med: medicine, date: short(followUp.date) })}</AppText>
         ) : null}
       </View>
@@ -84,22 +85,35 @@ export function BloodPressureCard({ summary }: { summary: HealthSummary }) {
   );
 }
 
+const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
+
+/** How the top and bottom numbers moved since the start, each with its own sign. */
 function Change({
-  pressure: { improving, start, now },
+  pressure: { change, start },
   short,
 }: {
   pressure: NonNullable<ReturnType<typeof bloodPressureSince>>;
   short: (day: string) => string;
 }) {
   const { t } = useT();
-  const Arrow = improving ? ArrowDown : ArrowUp;
-  const color = improving ? colors.teal : colors.danger;
-  const change = `${Math.abs(start.systolic - now.systolic)}/${Math.abs(start.diastolic - now.diastolic)}`;
+  const { systolic, diastolic } = change;
+  if (systolic === 0 && diastolic === 0) {
+    return (
+      <AppText variant="label" color={colors.slate}>
+        {t('ov.bpNoChange', { date: short(start.date) })}
+      </AppText>
+    );
+  }
+  const down = systolic <= 0 && diastolic <= 0;
+  const up = systolic >= 0 && diastolic >= 0;
+  // One number up and the other down is neither good nor bad news.
+  const Arrow = down ? ArrowDown : up ? ArrowUp : ArrowUpDown;
+  const color = down ? colors.teal : up ? colors.danger : colors.slate;
   return (
     <View style={styles.key}>
       <Arrow size={16} color={color} />
       <AppText variant="label" color={color}>
-        {t('ov.since', { v: change, date: short(start.date) })}
+        {t('ov.since', { v: `${signed(systolic)}/${signed(diastolic)}`, date: short(start.date) })}
       </AppText>
     </View>
   );

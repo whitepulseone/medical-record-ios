@@ -1,6 +1,7 @@
 import { onlineManager } from '@tanstack/react-query';
 import { create } from 'zustand';
 
+import { CheckPendingError } from '@/data/errors';
 import { waitUntilOnline } from '@/data/online';
 import { queryClient } from '@/data/query-client';
 import { repository } from '@/data/repository';
@@ -20,6 +21,10 @@ interface UploadState {
   step: number;
   /** Why it failed. */
   error: unknown;
+  /** The server has the file, but its safety check is still running. */
+  stillChecking: boolean;
+  /** Getting a chosen file ready, before the upload starts. */
+  preparing: boolean;
 }
 
 const initial: UploadState = {
@@ -30,6 +35,8 @@ const initial: UploadState = {
   status: 'idle',
   step: 0,
   error: null,
+  stillChecking: false,
+  preparing: false,
 };
 
 /** Kept outside the Upload screen, so an upload carries on when the person opens another tab. */
@@ -53,7 +60,7 @@ export async function retryUpload() {
   };
 
   const send = async () => {
-    update({ status: 'working', step: 0, error: null });
+    update({ status: 'working', step: 0, error: null, stillChecking: false });
     await waitUntilOnline(signal);
     try {
       await repository.uploadDocument(
@@ -67,14 +74,19 @@ export async function retryUpload() {
     }
   };
 
+  const refresh = () =>
+    ['timeline', 'shareable-records', 'notifications'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
   try {
     await send();
     update({ status: 'done' });
-    queryClient.invalidateQueries({ queryKey: ['timeline'] });
-    queryClient.invalidateQueries({ queryKey: ['shareable-records'] });
-    queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    refresh();
   } catch (error) {
-    update({ status: 'failed', error });
+    if (error instanceof CheckPendingError) {
+      update({ status: 'done', stillChecking: true });
+      refresh();
+    } else {
+      update({ status: 'failed', error });
+    }
   }
 }
 

@@ -15,9 +15,12 @@ import { useT } from '@/state/settings';
 import { showToast } from '@/state/toast';
 import { openTimeline } from '@/state/timeline-filter';
 import { colors, spacing } from '@/theme';
+import { lastDays } from '@/utils/dates';
 import { openRecord } from '@/utils/open-record';
 
-const SHOWN = 3;
+/** Each group is capped on its own, so a new prescription is never pushed off by old medicines. */
+const SHOWN_CHECKED = 3;
+const SHOWN_WAITING = 2;
 const SIX_MONTHS_MS = 182 * 24 * 60 * 60 * 1000;
 
 /**
@@ -32,8 +35,10 @@ export function MedicinesCard({ summary, entries }: { summary: HealthSummary; en
     ({ type, status, clinicalDate }) =>
       type === 'prescription' && status === 'pendingReview' && (!clinicalDate || clinicalDate >= recent),
   );
+  const hidden =
+    Math.max(summary.medicines.length - SHOWN_CHECKED, 0) + Math.max(waiting.length - SHOWN_WAITING, 0);
   const rows = [
-    ...summary.medicines.map((medicine, i) => ({
+    ...summary.medicines.slice(0, SHOWN_CHECKED).map((medicine, i) => ({
       key: medicine.id,
       name: `${medicine.name} ${medicine.strength}`.trim(),
       detail: medicine.frequency,
@@ -42,7 +47,7 @@ export function MedicinesCard({ summary, entries }: { summary: HealthSummary; en
       checked: true,
       first: i === 0,
     })),
-    ...waiting.map((entry) => ({
+    ...waiting.slice(0, SHOWN_WAITING).map((entry) => ({
       key: entry.id,
       name: t('ov.rxPhoto'),
       detail: `${entry.clinicalDate ? date(entry.clinicalDate) : t('record.noDate')} · ${t('ov.rxWaiting')}`,
@@ -50,7 +55,7 @@ export function MedicinesCard({ summary, entries }: { summary: HealthSummary; en
       checked: false,
       first: false,
     })),
-  ].slice(0, SHOWN);
+  ];
 
   return (
     <AppCard style={styles.card}>
@@ -78,13 +83,22 @@ export function MedicinesCard({ summary, entries }: { summary: HealthSummary; en
           {row.first && summary.adherence ? <Adherence adherence={summary.adherence} /> : null}
         </View>
       ))}
+      {hidden > 0 ? (
+        <Pressable accessibilityRole="button" onPress={() => openTimeline('prescription')} style={styles.more}>
+          <AppText variant="label" color={colors.tealDark}>
+            {t('ov.moreMeds', { n: hidden })}
+          </AppText>
+        </Pressable>
+      ) : null}
     </AppCard>
   );
 }
 
-function Adherence({ adherence: { medicineKey, days } }: { adherence: NonNullable<HealthSummary['adherence']> }) {
+function Adherence({ adherence: { medicineKey, takenDates } }: { adherence: NonNullable<HealthSummary['adherence']> }) {
   const { t } = useT();
   const queryClient = useQueryClient();
+  // Worked out from dates each time it is shown, so yesterday's tick never counts for today.
+  const days = lastDays(7).map((day) => takenDates.includes(day));
   const takenToday = days[days.length - 1];
   const count = days.filter(Boolean).length;
   const toggle = useMutation({
@@ -121,4 +135,5 @@ const styles = StyleSheet.create({
   adherence: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingLeft: 48 },
   count: { flex: 1 },
   tick: { minHeight: 44, justifyContent: 'center' },
+  more: { minHeight: 44, justifyContent: 'center' },
 });

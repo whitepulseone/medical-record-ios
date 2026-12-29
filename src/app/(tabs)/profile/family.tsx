@@ -65,20 +65,23 @@ function Invite({ invite }: { invite: FamilyInvite }) {
           {t('prof.familyOnWeb', { name: invite.patientName })}
         </AppText>
       )}
-      <Button
-        variant="quietRed"
-        label={t('pt.stop')}
-        loading={stop.isPending}
-        onPress={() =>
-          confirmDestructive({
-            title: t('prof.leaveTitle', { name: invite.patientName }),
-            message: t('prof.leaveDesc'),
-            cancel: t('common.cancel'),
-            confirm: t('pt.stop'),
-            onConfirm: () => stop.mutate(invite.id),
-          })
-        }
-      />
+      {/* The server only lets someone leave after they accepted. An invite can't be declined yet. */}
+      {invite.status === 'active' ? (
+        <Button
+          variant="quietRed"
+          label={t('pt.stop')}
+          loading={stop.isPending}
+          onPress={() =>
+            confirmDestructive({
+              title: t('prof.leaveTitle', { name: invite.patientName }),
+              message: t('prof.leaveDesc'),
+              cancel: t('common.cancel'),
+              confirm: t('pt.stop'),
+              onConfirm: () => stop.mutate(invite.id),
+            })
+          }
+        />
+      ) : null}
     </AppCard>
   );
 }

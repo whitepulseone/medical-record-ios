@@ -516,5 +516,13 @@
   "appt.sent": "Request sent. The clinic will confirm a time.",
   "appt.cancel": "Cancel appointment",
   "appt.cancelTitle": "Cancel this appointment?",
-  "appt.notRegistered": "You can only ask for an appointment at a clinic where you are registered."
+  "appt.notRegistered": "You can only ask for an appointment at a clinic where you are registered.",
+  "ov.overall.borderline": "A little above target, keep monitoring",
+  "ov.bpNoChange": "No change since {date}",
+  "ov.low": "Low",
+  "ov.moreMeds": "{n} more in your timeline",
+  "upload.received": "Received, still being checked",
+  "upload.receivedDesc": "We have your file. The safety check is taking longer than usual, and it will appear in your records once it passes. You don’t need to upload it again.",
+  "bulk.state.checking": "Received, still being checked",
+  "upload.preparing": "Getting your file ready…"
 }

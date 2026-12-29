@@ -67,15 +67,17 @@ function Working() {
           {notes.filter(Boolean).join(' ')}
         </AppText>
       </View>
-      <Button variant="quietRed" label={t('upload.cancel')} onPress={dropFile} />
+      {/* Once the file is on the server, cancelling here wouldn't stop it from reaching the records. */}
+      {step === 0 ? <Button variant="quietRed" label={t('upload.cancel')} onPress={dropFile} /> : null}
     </>
   );
 }
 
 function Done() {
   const { t } = useT();
-  const category = categoryOf(useUpload((s) => s.type));
-  const needsReview = category === 'prescription';
+  const { type, stillChecking } = useUpload();
+  const category = categoryOf(type);
+  const needsReview = category === 'prescription' && !stillChecking;
   return (
     <>
       <View accessibilityLiveRegion="polite">
@@ -83,11 +85,19 @@ function Done() {
           large
           icon={ShieldCheck}
           tone="solid"
-          title={t('pt.done')}
-          message={needsReview ? t('pt.reviewNote') : category === 'other' ? t('dt.stored') : undefined}
+          title={t(stillChecking ? 'upload.received' : 'pt.done')}
+          message={
+            stillChecking
+              ? t('upload.receivedDesc')
+              : needsReview
+                ? t('pt.reviewNote')
+                : category === 'other'
+                  ? t('dt.stored')
+                  : undefined
+          }
         />
       </View>
-      <DocumentCard status={needsReview ? 'pendingReview' : 'patientUpload'} />
+      <DocumentCard status={stillChecking ? undefined : needsReview ? 'pendingReview' : 'patientUpload'} />
       {needsReview ? (
         <UploadSteps
           title={t('upload.next')}
