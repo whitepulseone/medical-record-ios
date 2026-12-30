@@ -70,6 +70,7 @@ function Screens() {
       </Stack.Protected>
       <Stack.Protected guard={!signedIn} redirectTo={isSetUp ? '(tabs)' : 'set-up'}>
         <Stack.Screen name="sign-in" />
+        <Stack.Screen name="sign-up" />
       </Stack.Protected>
     </Stack>
   );

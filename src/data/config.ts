@@ -16,4 +16,16 @@ if (isLive && !keycloakUrl) throw new Error('Set EXPO_PUBLIC_KEYCLOAK_URL as wel
  */
 export const keycloakClientId = process.env.EXPO_PUBLIC_KEYCLOAK_CLIENT_ID || 'medifo-mobile';
 
-export const openIdUrl = `${keycloakUrl}/realms/patient-records/protocol/openid-connect`;
+const realmUrl = `${keycloakUrl}/realms/patient-records`;
+
+export const openIdUrl = `${realmUrl}/protocol/openid-connect`;
+
+/** Keycloak's page that emails a link to choose a new password. */
+export const resetPasswordUrl = `${realmUrl}/login-actions/reset-credentials?client_id=${encodeURIComponent(keycloakClientId)}`;
+
+/**
+ * Where Keycloak sends someone after its sign-up form. It must be one of the client's redirect addresses:
+ * the app's own for "medifo-mobile", and the web app's for its client, which is on the same server as the API.
+ */
+export const signUpRedirectUri =
+  keycloakClientId === 'medifo-mobile' ? 'medifo://auth' : `${apiUrl.replace(/^(https?:\/\/[^/]+).*$/, '$1')}/`;

@@ -13,6 +13,8 @@ export const colors = {
   card: Platform.OS === 'android' ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.58)',
   cardBorder: 'rgba(255,255,255,0.85)',
   white: '#ffffff',
+  /** The soft ring around a field being typed in. */
+  focusRing: 'rgba(15,118,110,0.16)',
   border: 'rgba(11,31,42,0.15)',
   hairline: '#e2e8f0',
   /** The camera screen is dark, so the page stands out. */
@@ -61,6 +63,23 @@ export const chartColors = {
   band: '#ccfbf1',
   grid: '#e2e8f0',
   label: '#475569',
+} as const;
+
+/** The sign-in page: its sky, and the three records drawn on it. */
+export const artColors = {
+  skyTop: '#a5dcf5',
+  skyBottom: '#d5f3ee',
+  prescription: '#fdedc4',
+  prescriptionLine: '#ddb760',
+  prescriptionMark: '#9a3412',
+  report: '#ffffff',
+  reportLine: '#c3d0d9',
+  reportGrid: '#e6edf1',
+  reportChart: '#0e6ba8',
+  note: '#d3f2e8',
+  noteLine: '#8fd6bf',
+  noteSignature: '#0f5b52',
+  shadow: 'rgba(11,31,42,0.10)',
 } as const;
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;

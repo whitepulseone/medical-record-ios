@@ -20,11 +20,16 @@ The app talks to the API gateway from the `medical-record` repo, and to Keycloak
 - **Hosted server** (the default in `.env.example`): sign in with the same test account as the website.
 - **This computer**: run `D:\WhitePulse\src\medifo-local-backend\start.ps1`, which starts the backend on the computer's Wi-Fi address so an iPhone on the same Wi-Fi can reach it, and writes `.env.local`. Sign in with a demo patient from the `medical-record` README.
 
-### Sign-in is for testing only
+### Sign-in, new accounts and the demo account
 
-The app has its own username and password form. That means the app handles the password, and it only works with a Keycloak client that allows "direct access grants": on the hosted server the app borrows the web app's client. Google sign-in, new accounts and password resets need Keycloak's own page.
+The app has its own sign-in and **Create account** pages. Both talk to Keycloak, as the website does:
 
-Before release, switch back to Keycloak's page (`openSignIn` in `src/data/auth.ts`). The hosted Keycloak then needs a public client `medifo-mobile` with standard flow, PKCE S256, redirect URI `medifo://auth` and the same mappers as the `web` client. That needs a development build, because Expo Go can't open `medifo://` links.
+- **Sign in** sends the username and password to Keycloak. That only works with a Keycloak client that allows "direct access grants": on the hosted server the app borrows the web app's client.
+- **Create account** fills in Keycloak's own sign-up form for the person (`signUpWithForm` in `src/data/auth.ts`), then signs them in. The terms and the patient profile come next, as on the website. If the realm has **Verify email** on, the new account can't sign in until its email is confirmed, and the app says so. Turn it off in Keycloak (Realm settings > Login) to skip that step while testing.
+- **Forgot password?** opens Keycloak's own reset page in the browser.
+- **Demo account**: username `demo`, password `demo`. It opens the fictional sample records and never calls the server, so it works offline. Use it to show the app.
+
+Before release, consider switching to Keycloak's page (`openSignIn` in `src/data/auth.ts`), so the app never handles passwords. The hosted Keycloak then needs a public client `medifo-mobile` with standard flow, PKCE S256, redirect URI `medifo://auth` and the same mappers as the `web` client. That needs a development build, because Expo Go can't open `medifo://` links.
 
 ## Check your changes
 

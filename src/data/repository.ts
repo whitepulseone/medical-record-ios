@@ -4,7 +4,7 @@ import { toDay } from '@/utils/dates';
 import { rangeStart } from '@/utils/health';
 
 import { categoryOf, entryTypeOf } from './document-kinds';
-import { isLive } from './config';
+import { isDemo } from './demo';
 import {
   clinics,
   entries as sampleEntries,
@@ -45,7 +45,7 @@ import type {
 /**
  * Everything the screens can ask for. Screens never call an API directly.
  * When the server refuses or fails, throw an `ApiError`, so the screens can show the right message.
- * `api-repository.ts` talks to the real backend. The one in this file runs on sample data.
+ * `api-repository.ts` talks to the real backend. The one in this file runs on sample data, for the demo account.
  */
 export interface Repository {
   getAccount(): Promise<Account>;
@@ -311,4 +311,7 @@ const sampleRepository: Repository = {
   requestCorrection: async () => {},
 };
 
-export const repository: Repository = isLive ? apiRepository : sampleRepository;
+/** The sample data while the demo account is signed in (or there is no backend), and the server otherwise. */
+export const repository = new Proxy({} as Repository, {
+  get: (_, method: keyof Repository) => (isDemo() ? sampleRepository : apiRepository)[method],
+});

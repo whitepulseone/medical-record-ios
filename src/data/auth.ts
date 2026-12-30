@@ -6,11 +6,12 @@ import {
   TokenError,
   type TokenResponse,
 } from 'expo-auth-session';
+import { randomUUID } from 'expo-crypto';
 import { maybeCompleteAuthSession } from 'expo-web-browser';
 
 import type { Lang } from '@/i18n';
 
-import { keycloakClientId as clientId, openIdUrl } from './config';
+import { keycloakClientId as clientId, openIdUrl, signUpRedirectUri } from './config';
 import { ApiError } from './errors';
 import { tokenStore } from './token-store';
 
@@ -44,9 +45,8 @@ export class SignInError extends Error {
 }
 
 /**
- * Signs in with the username and password typed into the app. For testing only: the app then handles the
- * password, and Google sign-in, new accounts and password resets need Keycloak's own page (`openSignIn`).
- * It only works with a Keycloak client that allows "direct access grants".
+ * Signs in with the username and password typed into the app. Google sign-in and password resets need
+ * Keycloak's own page. It only works with a Keycloak client that allows "direct access grants".
  */
 export async function signInWithPassword(username: string, password: string) {
   const response = await fetch(tokenEndpoint, {
@@ -64,6 +64,114 @@ export async function signInWithPassword(username: string, password: string) {
   }
   session += 1;
   await keep({ accessToken: body.access_token, refreshToken: body.refresh_token, expiresIn: body.expires_in });
+}
+
+export interface NewAccount {
+  firstName: string;
+  lastName: string;
+  email: string;
+  username: string;
+  password: string;
+}
+
+/** A field of the sign-up form, and why Keycloak refused it. */
+export type SignUpProblem =
+  | { field: 'username'; reason: 'taken' | 'invalid' }
+  | { field: 'email'; reason: 'taken' | 'invalid' }
+  | { field: 'password'; reason: 'weak' | 'different' }
+  | { field: 'firstName' | 'lastName'; reason: 'missing' };
+
+export class SignUpError extends Error {
+  /** `verifyEmail`: the account was made, but Keycloak wants the email confirmed before the first sign-in. */
+  constructor(
+    readonly reason: 'refused' | 'verifyEmail' | 'failed',
+    readonly problems: SignUpProblem[] = [],
+  ) {
+    super(`Sign-up failed: ${reason}`);
+  }
+}
+
+const decodeHtml = (text: string) =>
+  text
+    .replace(/&amp;/g, '&')
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .trim();
+
+/** Reads the messages Keycloak writes under each field of its sign-up form. */
+function problemsIn(html: string): SignUpProblem[] {
+  const problems: SignUpProblem[] = [];
+  for (const [, field, message] of html.matchAll(/id="input-error-([\w-]+)"[^>]*>([^<]*)</g)) {
+    const taken = /exists/i.test(message);
+    if (field === 'username') problems.push({ field, reason: taken ? 'taken' : 'invalid' });
+    else if (field === 'email') problems.push({ field, reason: taken ? 'taken' : 'invalid' });
+    else if (field === 'password') problems.push({ field, reason: 'weak' });
+    else if (field === 'password-confirm') problems.push({ field: 'password', reason: 'different' });
+    else if (field === 'firstName' || field === 'lastName') problems.push({ field, reason: 'missing' });
+  }
+  return problems;
+}
+
+/**
+ * Makes a patient account by filling in Keycloak's own sign-up form, as the web app's "Create account" does,
+ * then signs in. Keycloak has no sign-up API for apps, so this reads its form page. On the phone, the cookies
+ * that tie the two requests together are kept by the system.
+ * Throws `SignUpError`.
+ */
+export async function signUpWithForm(account: NewAccount) {
+  // Keycloak asks for PKCE. The code it sends back is never used: the app signs in with the password instead.
+  const challenge = (randomUUID() + randomUUID()).replace(/-/g, '');
+  const formUrl = `${openIdUrl}/registrations?${new URLSearchParams({
+    client_id: clientId,
+    response_type: 'code',
+    scope: 'openid',
+    redirect_uri: signUpRedirectUri,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    // Shows the empty form even if an earlier sign-up left a Keycloak session on the phone.
+    prompt: 'login',
+    // The messages are read by `problemsIn`, so they must be in English. The app shows its own words.
+    ui_locales: 'en',
+  })}`;
+
+  let action: string | undefined;
+  try {
+    const page = await (await fetch(formUrl, { credentials: 'include' })).text();
+    action = page.match(/id="kc-register-form"[^>]*action="([^"]+)"/)?.[1];
+  } catch {
+    throw new SignUpError('failed');
+  }
+  if (!action) throw new SignUpError('failed');
+
+  try {
+    const response = await fetch(decodeHtml(action), {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        firstName: account.firstName,
+        lastName: account.lastName,
+        email: account.email,
+        username: account.username,
+        password: account.password,
+        'password-confirm': account.password,
+      }).toString(),
+    });
+    const page = await response.text();
+    // Keycloak shows the form again when it refuses something.
+    if (page.includes('id="kc-register-form"')) throw new SignUpError('refused', problemsIn(page));
+  } catch (error) {
+    if (error instanceof SignUpError) throw error;
+    // On success Keycloak sends the phone on to the redirect address, which `fetch` may not be able to open.
+    // Signing in below tells whether the account was made.
+  }
+
+  try {
+    await signInWithPassword(account.username, account.password);
+  } catch (error) {
+    if (error instanceof SignInError && error.reason === 'notReady') throw new SignUpError('verifyEmail');
+    throw new SignUpError('failed');
+  }
 }
 
 /** Opens Keycloak's own page. Resolves to false if the person closed it. Not used while the app has its own form. */
