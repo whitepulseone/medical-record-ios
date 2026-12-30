@@ -4,10 +4,15 @@ import { toDay } from '@/utils/dates';
 import { rangeStart } from '@/utils/health';
 
 import { categoryOf, entryTypeOf } from './document-kinds';
+import { actingFor } from './acting';
 import { isDemo } from './demo';
 import {
   clinics,
   entries as sampleEntries,
+  familyEntries,
+  familyInvite,
+  familyPatient,
+  familySummary,
   healthSummary,
   notifications as sampleNotifications,
   patient,
@@ -23,11 +28,13 @@ import type {
   DoctorInvite,
   DocumentFile,
   DocumentUpload,
+  DocumentView,
   Entry,
   ExportFile,
   ExportRequest,
   FamilyAccess,
   FamilyInvite,
+  FileGroup,
   HealthSummary,
   HomeReading,
   NewAppointmentRequest,
@@ -37,6 +44,7 @@ import type {
   NewReading,
   NewShare,
   Patient,
+  PrivacyRequestType,
   ReminderSettings,
   Share,
   Trends,
@@ -67,6 +75,10 @@ export interface Repository {
   getTimeline(): Promise<Entry[]>;
   /** Null when the record doesn't exist, is withdrawn, or this patient may not see it (403 or 404). */
   getRecord(id: string): Promise<Entry | null>;
+  /** How to show the photo or PDF behind a record (`Entry.file`). */
+  getDocumentFile(documentId: string): Promise<DocumentView>;
+  /** Moves the patient's own upload to the other group. Refused once a doctor has checked it. */
+  moveDocument(documentId: string, to: FileGroup): Promise<void>;
   /** Records the patient may share: everything except uploads still waiting for a check. */
   getShareableRecords(): Promise<Entry[]>;
   /**
@@ -113,10 +125,14 @@ export interface Repository {
   getExports(): Promise<ExportFile[]>;
   /** A link that opens the PDF. It works for a few minutes. */
   getExportLink(id: string): Promise<string>;
-  requestCorrection(details: string): Promise<void>;
+  /** Asks the privacy team to correct, show, restrict or delete the patient's data. */
+  sendPrivacyRequest(type: PrivacyRequestType, details: string): Promise<void>;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+// A bundled image: Metro turns `require` into its asset number.
+const sampleFile: number = require('../../assets/sample/lab-report.png');
 
 // Changes last until the app restarts.
 let entries = sampleEntries;
@@ -143,25 +159,29 @@ const sampleRepository: Repository = {
   acceptTerms: async () => {},
   createPatient: async () => {},
   claimPatient: async () => {},
-  getPatient: async () => patient,
-  getHealthSummary: async () => ({
-    ...healthSummary,
-    bloodPressure: [
-      ...healthSummary.bloodPressure,
-      ...homeReadings
-        .filter((reading) => reading.code === 'bp' && reading.value2 !== undefined)
-        .map(({ takenAt, value, value2 }) => ({ date: takenAt, systolic: value, diastolic: value2! })),
-    ].sort((a, b) => a.date.localeCompare(b.date)),
-    adherence: healthSummary.adherence && { ...healthSummary.adherence, takenDates: [...takenDates] },
-  }),
+  getPatient: async () => (actingFor() ? familyPatient : patient),
+  getHealthSummary: async () => {
+    if (actingFor()) return familySummary;
+    return {
+      ...healthSummary,
+      bloodPressure: [
+        ...healthSummary.bloodPressure,
+        ...homeReadings
+          .filter((reading) => reading.code === 'bp' && reading.value2 !== undefined)
+          .map(({ takenAt, value, value2 }) => ({ date: takenAt, systolic: value, diastolic: value2! })),
+      ].sort((a, b) => a.date.localeCompare(b.date)),
+      adherence: healthSummary.adherence && { ...healthSummary.adherence, takenDates: [...takenDates] },
+    };
+  },
   getTrends: async (range) => {
+    if (actingFor()) return { points: {}, reference: {} };
     const from = rangeStart(range);
     const points = Object.fromEntries(
       Object.entries(sampleTrends).map(([code, list]) => [code, list!.filter(({ date }) => !from || date >= from)]),
     );
     return { points, reference: {} };
   },
-  getHomeReadings: async () => [...homeReadings].sort((a, b) => b.takenAt.localeCompare(a.takenAt)),
+  getHomeReadings: async () => (actingFor() ? [] : [...homeReadings]).sort((a, b) => b.takenAt.localeCompare(a.takenAt)),
   addReading: async (reading) => {
     homeReadings = [...homeReadings, { ...reading, id: `R-${Date.now()}` }];
   },
@@ -172,8 +192,23 @@ const sampleRepository: Repository = {
     const today = toDay(new Date());
     takenDates = new Set([...takenDates].filter((day) => day !== today).concat(taken ? [today] : []));
   },
-  getTimeline: async () => [...entries].sort(byClinicalDate),
-  getRecord: async (id) => entries.find((entry) => entry.id === id) ?? null,
+  getTimeline: async () => [...(actingFor() ? familyEntries : entries)].sort(byClinicalDate),
+  getRecord: async (id) => (actingFor() ? familyEntries : entries).find((entry) => entry.id === id) ?? null,
+  // Every sample file is the same fictional lab report.
+  getDocumentFile: async () => ({ contentType: 'image/png', source: sampleFile }),
+  moveDocument: async (documentId, to) => {
+    entries = entries.map((entry) => {
+      if (entry.file?.documentId !== documentId) return entry;
+      const isPrescription = to === 'prescription';
+      return {
+        ...entry,
+        type: isPrescription ? 'prescription' : 'lab',
+        status: isPrescription ? 'pendingReview' : 'patientUpload',
+        documentKind: isPrescription ? 'prescription' : 'lab-report',
+        file: { ...entry.file, movableFrom: to },
+      };
+    });
+  },
   getShareableRecords: async () =>
     entries.filter((entry) => entry.status !== 'pendingReview').sort(byClinicalDate),
   uploadDocument: async ({ type, date, file }, { signal, onStep }) => {
@@ -198,6 +233,11 @@ const sampleRepository: Repository = {
         clinicalDate: date,
         uploadedAt: now,
         fileName: file.name,
+        file: {
+          documentId: id,
+          state: 'available',
+          movableFrom: isPrescription ? 'prescription' : categoryOf(type) === 'lab-report' ? 'lab-report' : undefined,
+        },
       },
     ];
     if (isPrescription) {
@@ -250,7 +290,7 @@ const sampleRepository: Repository = {
       ...shares,
     ];
   },
-  getFamily: async () => ({ outgoing: family, incoming: [] }),
+  getFamily: async () => ({ outgoing: family, incoming: [familyInvite] }),
   inviteFamily: async ({ email, canUpload }) => {
     family = [
       { id: `F-${Date.now()}`, email, canUpload, status: 'invited', expiresAt: new Date(Date.now() + 90 * DAY_MS).toISOString() },
@@ -308,7 +348,7 @@ const sampleRepository: Repository = {
   createExport: async () => {},
   getExports: async () => [],
   getExportLink: async () => '',
-  requestCorrection: async () => {},
+  sendPrivacyRequest: async () => {},
 };
 
 /** The sample data while the demo account is signed in (or there is no backend), and the server otherwise. */

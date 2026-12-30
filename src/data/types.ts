@@ -31,7 +31,8 @@ export interface Account {
 
 export interface NewPatient {
   name: string;
-  dob: string;
+  /** Null when the patient doesn't know their date of birth. */
+  dob: string | null;
   phone: string;
 }
 
@@ -52,6 +53,28 @@ export interface Medicine {
   duration?: string;
 }
 
+/** What a patient can ask the privacy team for. */
+export type PrivacyRequestType = 'correction' | 'access' | 'restriction' | 'deletion';
+
+/** The two groups a patient's own upload can be moved between, when the wrong one was chosen. */
+export type FileGroup = 'prescription' | 'lab-report';
+
+/** The uploaded photo or PDF behind a record. */
+export interface EntryFile {
+  documentId: string;
+  /** Still being checked for viruses, or refused by that check, until it is `available`. */
+  state: 'available' | 'checking' | 'rejected';
+  /** The group it is in, when the patient may move it to the other one. */
+  movableFrom?: FileGroup;
+}
+
+/** How to show a file: where to load it from, and what it is. */
+export interface DocumentView {
+  contentType: string;
+  /** A bundled image (sample data), or an address with the headers it needs. */
+  source: number | { uri: string; headers: Record<string, string> };
+}
+
 export interface Entry {
   id: string;
   type: EntryType;
@@ -64,6 +87,7 @@ export interface Entry {
   clinic?: Clinic;
   author?: string;
   fileName?: string;
+  file?: EntryFile;
   /** For a file: which kind of document it is. Its name is shown in the app's language instead of `title`. */
   documentKind?: DocumentKind;
   /** Checked by a doctor. */
@@ -180,6 +204,8 @@ export interface FamilyAccess {
 /** Someone who lets this patient see their records. */
 export interface FamilyInvite extends FamilyAccess {
   patientName: string;
+  /** Whose records they may see, once the invite is accepted. */
+  patientId: string;
 }
 
 /** A doctor without a Medifo account, who reviews chosen records with a one-time code. */

@@ -18,7 +18,7 @@ interface Props {
   message?: string;
   /** For a result that fills the page. */
   large?: boolean;
-  action?: Pick<ButtonProps, 'label' | 'onPress' | 'icon' | 'variant'>;
+  action?: Pick<ButtonProps, 'label' | 'onPress' | 'icon' | 'variant' | 'loading'>;
   /** Small print under the button. */
   note?: string;
 }

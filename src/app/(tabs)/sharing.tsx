@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Package, Plus, Share2 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
+import { ActingBlocked } from '@/components/acting-blocked';
 import { AppCard } from '@/components/app-card';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -10,6 +11,7 @@ import { Screen } from '@/components/screen';
 import { ShareCard } from '@/components/share-card';
 import { DoctorSection } from '@/components/sharing/doctor-section';
 import { FamilySection } from '@/components/sharing/family-section';
+import { useActing } from '@/data/acting';
 import type { Share } from '@/data/types';
 import { useAvailableClinics, useRevokeShare, useShares } from '@/data/use-sharing';
 import { useT } from '@/state/settings';
@@ -20,6 +22,14 @@ import { confirmDestructive, showError } from '@/utils/dialogs';
 const openNewShare = () => router.push('/new-share');
 
 export default function SharingScreen() {
+  const { t } = useT();
+  const person = useActing((s) => s.person);
+  // Only the patient themselves decides who sees their records.
+  if (person) return <ActingBlocked title={t('nav.sharing')} message={t('acting.noSharing', { name: person.name })} />;
+  return <OwnSharing />;
+}
+
+function OwnSharing() {
   const { t } = useT();
   const shares = useShares();
   // With every clinic already shared with, there is nothing to add.

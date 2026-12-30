@@ -7,6 +7,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { LineChart } from '@/components/charts/line-chart';
 import { LevelChip } from '@/components/level-chip';
+import { useActing } from '@/data/acting';
 import type { HealthSummary } from '@/data/types';
 import { useT } from '@/state/settings';
 import { chartColors, colors, radius, spacing } from '@/theme';
@@ -20,6 +21,8 @@ export function BloodPressureCard({ summary }: { summary: HealthSummary }) {
   const short = (day: string) => date(day, { day: 'numeric', month: 'short' });
   const medicine = summary.medicines[0]?.name;
   const { followUp } = summary;
+  const person = useActing((s) => s.person);
+  const canAdd = !person || person.canUpload;
 
   return (
     <AppCard style={styles.card}>
@@ -80,7 +83,10 @@ export function BloodPressureCard({ summary }: { summary: HealthSummary }) {
       ) : (
         <AppText color={colors.slate}>{t('ov.noData')}</AppText>
       )}
-      <Button variant="secondary" icon={Plus} label={t('ov.addReading')} onPress={() => router.push('/readings')} />
+      {/* A family member's readings can only be added by someone they let upload. */}
+      {canAdd ? (
+        <Button variant="secondary" icon={Plus} label={t('ov.addReading')} onPress={() => router.push('/readings')} />
+      ) : null}
     </AppCard>
   );
 }

@@ -50,7 +50,7 @@ export default function ProfileScreen() {
         </ListGroup>
         <ListGroup title={t('prof.yourRecords')}>
           <NavRow icon={Download} label={t('pt.export')} onPress={() => router.push('/profile/export')} />
-          <NavRow icon={PencilLine} label={t('pt.correction')} onPress={() => router.push('/profile/correction')} />
+          <NavRow icon={PencilLine} label={t('privacy.title')} onPress={() => router.push('/profile/privacy-request')} />
         </ListGroup>
         <ListGroup title={t('prof.settings')}>
           <NavRow

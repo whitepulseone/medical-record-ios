@@ -52,7 +52,14 @@
           "microphonePermission": false
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-sharing",
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Medifo adds your follow-up visits to your calendar."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

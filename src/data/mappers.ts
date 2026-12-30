@@ -99,6 +99,12 @@ function toEntry(item: ApiTimelineItem, clinics: Clinic[]): Entry {
           .map(({ name, strength, dose, frequency }) => [name, strength, dose, frequency].filter(Boolean).join(' · '))
           .join('\n'),
         uploadedAt: item.uploadedBy === 'patient' ? item.createdAt : undefined,
+        // The patient may move their own upload until a doctor has checked it.
+        file: {
+          documentId: item.documentId,
+          state: 'available',
+          movableFrom: item.uploadedBy === 'patient' && item.status !== 'verified' ? 'prescription' : undefined,
+        },
         clinic: clinicWith(item.reviewed?.clinicId),
         author: item.reviewed?.verifiedByName,
         medicines,
@@ -112,6 +118,7 @@ function toEntry(item: ApiTimelineItem, clinics: Clinic[]): Entry {
         status: item.correctionNotice ? 'amended' : 'signed',
         title: item.title,
         summary: [item.facility, item.correctionNotice].filter(Boolean).join('\n'),
+        file: { documentId: item.documentId, state: 'available' },
         clinic: clinicWith(item.clinicId),
       };
     case 'document': {
@@ -130,6 +137,14 @@ function toEntry(item: ApiTimelineItem, clinics: Clinic[]): Entry {
         summary: '',
         uploadedAt: isOwn ? item.createdAt : undefined,
         fileName: item.fileName ?? undefined,
+        file: {
+          documentId: item.id,
+          state: item.status === 'available' ? 'available' : item.status === 'rejected' ? 'rejected' : 'checking',
+          movableFrom:
+            isOwn && item.status === 'available' && (item.category === 'prescription' || item.category === 'lab-report')
+              ? item.category
+              : undefined,
+        },
         clinic: clinicWith(item.clinicId),
       };
     }
@@ -264,7 +279,7 @@ export function toFamilyAccess(d: ApiDelegation): FamilyAccess {
 }
 
 export function toFamilyInvite(d: ApiDelegation): FamilyInvite {
-  return { ...toFamilyAccess(d), patientName: d.patientName ?? '' };
+  return { ...toFamilyAccess(d), patientName: d.patientName ?? '', patientId: d.patientId ?? '' };
 }
 
 export function toDoctorInvite({ id, name, email, itemCount, status, expiresAt }: ApiExternalInvite): DoctorInvite {

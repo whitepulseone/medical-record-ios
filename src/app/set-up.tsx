@@ -9,7 +9,7 @@ import { Backdrop } from '@/components/backdrop';
 import { Button } from '@/components/button';
 import { DateField } from '@/components/date-field';
 import { LanguageSwitch } from '@/components/language-switch';
-import { ListGroup, NavRow } from '@/components/list-group';
+import { ListGroup, NavRow, OptionRow } from '@/components/list-group';
 import { ErrorState, LoadingState } from '@/components/message-state';
 import { OfflineBanner } from '@/components/offline-banner';
 import { TextField } from '@/components/text-field';
@@ -99,6 +99,7 @@ function NewProfile({ name: accountName }: { name: string }) {
   const { t } = useT();
   const [name, setName] = useState(accountName);
   const [dob, setDob] = useState<string | null>(null);
+  const [dobUnknown, setDobUnknown] = useState(false);
   const [phone, setPhone] = useState('');
   const create = useAccountStep(repository.createPatient);
   return (
@@ -107,7 +108,16 @@ function NewProfile({ name: accountName }: { name: string }) {
       text={t('setup.profileDesc')}
       failed={create.isError ? t('common.error') : null}>
       <TextField label={t('setup.name')} value={name} onChangeText={setName} maxLength={200} autoComplete="name" />
-      <DateField label={t('pt.dob')} value={dob} onChange={setDob} max={adultBirthday()} />
+      {dobUnknown ? null : <DateField label={t('pt.dob')} value={dob} onChange={setDob} max={adultBirthday()} />}
+      <ListGroup>
+        <OptionRow
+          role="checkbox"
+          title={t('setup.dobUnknown')}
+          subtitle={t('setup.dobUnknownDesc')}
+          selected={dobUnknown}
+          onPress={() => setDobUnknown(!dobUnknown)}
+        />
+      </ListGroup>
       <TextField
         label={t('setup.phone')}
         value={phone}
@@ -118,9 +128,9 @@ function NewProfile({ name: accountName }: { name: string }) {
       />
       <Button
         label={t('setup.create')}
-        onPress={() => dob && create.mutate({ name: name.trim(), dob, phone: phone.trim() })}
+        onPress={() => create.mutate({ name: name.trim(), dob: dobUnknown ? null : dob, phone: phone.trim() })}
         loading={create.isPending}
-        disabled={!name.trim() || !dob}
+        disabled={!name.trim() || (!dob && !dobUnknown)}
       />
     </Step>
   );
