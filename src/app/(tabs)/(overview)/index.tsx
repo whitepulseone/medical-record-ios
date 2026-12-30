@@ -15,6 +15,7 @@ import { MedicinesCard } from '@/components/overview/medicines-card';
 import { NewUser } from '@/components/overview/new-user';
 import { RiskPoints } from '@/components/overview/risk-points';
 import { Screen } from '@/components/screen';
+import { useActing } from '@/data/acting';
 import { repository } from '@/data/repository';
 import type { Entry, HealthSummary } from '@/data/types';
 import { useAccount } from '@/data/use-account';
@@ -34,7 +35,13 @@ export default function OverviewScreen() {
   const account = useAccount();
   const timeline = useQuery({ queryKey: ['timeline'], queryFn: repository.getTimeline });
   const summary = useQuery({ queryKey: ['health-summary'], queryFn: repository.getHealthSummary });
+  const person = useActing((s) => s.person);
   const firstName = account.data?.name.split(' ')[0] ?? '';
+  const title = person
+    ? t('acting.title', { name: person.name })
+    : firstName
+      ? t(greeting(new Date().getHours()), { name: firstName })
+      : t('nav.overview');
 
   const retry = () => {
     if (timeline.isError) timeline.refetch();
@@ -48,7 +55,7 @@ export default function OverviewScreen() {
   };
 
   return (
-    <Screen title={firstName ? t(greeting(new Date().getHours()), { name: firstName }) : t('nav.overview')}>
+    <Screen title={title}>
       {content()}
     </Screen>
   );
@@ -56,6 +63,7 @@ export default function OverviewScreen() {
 
 function Overview({ entries, summary }: { entries: Entry[]; summary: HealthSummary }) {
   const { t, date } = useT();
+  const person = useActing((s) => s.person);
   const waiting = entries.filter((entry) => entry.status === 'pendingReview').length;
   const isNew =
     entries.length === 0 &&
@@ -67,36 +75,37 @@ function Overview({ entries, summary }: { entries: Entry[]; summary: HealthSumma
       <AppText color={colors.slate} style={styles.sub}>
         {t('ov.sub', { date: date(entries.find((entry) => entry.clinicalDate)?.clinicalDate ?? toDay(new Date())) })}
       </AppText>
+      {/* While viewing a family member's records, only what they allowed. */}
       <View style={styles.actions}>
-        <Button
-          variant="secondary"
-          icon={Share2}
-          label={t('ov.shareClinic')}
-          onPress={() => router.push('/new-share')}
-          style={styles.action}
-        />
-        <Button icon={Plus} label={t('pt.upload')} onPress={() => router.navigate('/upload')} style={styles.action} />
+        {person ? null : (
+          <Button
+            variant="secondary"
+            icon={Share2}
+            label={t('ov.shareClinic')}
+            onPress={() => router.push('/new-share')}
+            style={styles.action}
+          />
+        )}
+        {person && !person.canUpload ? null : (
+          <Button icon={Plus} label={t('pt.upload')} onPress={() => router.navigate('/upload')} style={styles.action} />
+        )}
       </View>
       {waiting > 0 ? (
         <Notice icon={Clock} status="pendingReview">
           {waiting === 1 ? t('ov.noteReview') : t('ov.todoReview', { n: waiting })}
         </Notice>
       ) : null}
-      {isNew ? (
-        <NewUser />
-      ) : (
-        <>
-          <BloodPressureCard summary={summary} />
-          <FollowUpCard followUp={summary.followUp} />
-          <MedicinesCard summary={summary} entries={entries} />
-          <RiskPoints summary={summary} />
-          <LatestRecords entries={entries} />
-          <HealthTrends summary={summary} />
-          <AppText variant="caption" color={colors.slate}>
-            {t('ov.disclaimer')}
-          </AppText>
-        </>
-      )}
+      {/* Every section shows, as on the website, so a new account can add a home reading before any upload. */}
+      {isNew && !person ? <NewUser /> : null}
+      <BloodPressureCard summary={summary} />
+      <FollowUpCard followUp={summary.followUp} />
+      <MedicinesCard summary={summary} entries={entries} />
+      <RiskPoints summary={summary} />
+      <LatestRecords entries={entries} />
+      <HealthTrends summary={summary} />
+      <AppText variant="caption" color={colors.slate}>
+        {t('ov.disclaimer')}
+      </AppText>
     </>
   );
 }

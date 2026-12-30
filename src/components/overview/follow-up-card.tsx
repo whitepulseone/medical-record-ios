@@ -1,12 +1,17 @@
+import { useMutation } from '@tanstack/react-query';
+import { CalendarPlus } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, Linking, StyleSheet, View } from 'react-native';
 
 import { AppCard } from '@/components/app-card';
 import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
 import { LevelChip } from '@/components/level-chip';
 import type { HealthSummary } from '@/data/types';
 import { useT } from '@/state/settings';
+import { showToast } from '@/state/toast';
 import { colors, radius, spacing } from '@/theme';
+import { addFollowUpToCalendar, canAddToCalendar } from '@/utils/add-to-calendar';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -55,11 +60,36 @@ export function FollowUpCard({ followUp }: { followUp: HealthSummary['followUp']
             </View>
           </View>
           <LevelChip level="inRange" label={t('ov.inDays', { n: daysLeft })} />
+          {canAddToCalendar ? <AddToCalendar followUp={followUp} /> : null}
         </>
       ) : (
         <AppText color={colors.slate}>{t('ov.noFollowUp')}</AppText>
       )}
     </AppCard>
+  );
+}
+
+function AddToCalendar({ followUp }: { followUp: NonNullable<HealthSummary['followUp']> }) {
+  const { t } = useT();
+  const add = useMutation({
+    mutationFn: () => addFollowUpToCalendar(followUp, t('calendar.eventTitle')),
+    onSuccess: (added) => {
+      if (added) return;
+      Alert.alert(t('calendar.deniedTitle'), t('calendar.denied'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('calendar.openSettings'), onPress: () => Linking.openSettings() },
+      ]);
+    },
+    onError: () => showToast(t('common.error')),
+  });
+  return (
+    <Button
+      variant="secondary"
+      icon={CalendarPlus}
+      label={t('ov.addCalendar')}
+      loading={add.isPending}
+      onPress={() => add.mutate()}
+    />
   );
 }
 

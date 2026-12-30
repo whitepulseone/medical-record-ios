@@ -66,6 +66,7 @@ interface ApiDocument {
   clinicalDate: string | null;
   createdAt: string;
   fileName: string | null;
+  contentType?: string;
   status: DocumentStatus;
 }
 
@@ -143,6 +144,8 @@ export interface ApiDelegation {
   status: ApiAccessStatus;
   expiresAt: string;
   patientName?: string;
+  /** Set on delegations to the signed-in patient: whose records they may see. */
+  patientId?: string;
 }
 
 export interface ApiExternalInvite {

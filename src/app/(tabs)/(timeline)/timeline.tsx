@@ -87,7 +87,11 @@ function Records({ entries }: { entries: Entry[] }) {
       <AppText variant="label" color={colors.slate} accessibilityRole="header" style={styles.heading}>
         {month ? date(`${month}-01`, { month: 'long', year: 'numeric' }) : t('record.noDate')}
       </AppText>
-      <RecordList entries={records} onPressEntry={openRecord} />
+      <RecordList
+        entries={records}
+        onPressEntry={openRecord}
+        onPreview={({ id, file }) => file && router.push({ pathname: '/file/[id]', params: { id: file.documentId, name: id } })}
+      />
     </View>
   ));
 }

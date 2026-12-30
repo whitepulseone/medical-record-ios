@@ -2,7 +2,8 @@ import { isUpcoming } from '@/utils/appointments';
 import { toDay } from '@/utils/dates';
 import { rangeStart } from '@/utils/health';
 
-import { api } from './api-client';
+import { actingFor } from './acting';
+import { api, authHeaders } from './api-client';
 import type {
   ApiAppointment,
   ApiClinic,
@@ -42,7 +43,7 @@ import { findDuplicate, uploadDocument } from './upload-document';
 const CLINICS_FRESH_MS = 5 * 60 * 1000;
 
 async function getAccount(): Promise<Account> {
-  const { name, email, patientId, legal } = await api<ApiMe>('/registry/me');
+  const { name, email, patientId, legal } = await api<ApiMe>('/registry/me', { asSelf: true });
   return {
     name,
     email,
@@ -57,8 +58,13 @@ async function getClinics(): Promise<Clinic[]> {
   return clinics.map(({ id, name, city = '' }) => ({ id, name, city }));
 }
 
-/** The address of this patient's records. Uses the account that is already loaded; signing out clears it. */
+/**
+ * The address of the records on screen: the patient's own, or the family member's they are viewing.
+ * Uses the account that is already loaded; signing out clears it.
+ */
 async function patientPath() {
+  const person = actingFor();
+  if (person) return `/patients/${encodeURIComponent(person.patientId)}`;
   const { patientId } = await queryClient.fetchQuery({
     queryKey: ['account'],
     queryFn: getAccount,
@@ -109,12 +115,16 @@ export const apiRepository: Repository = {
     await api('/registry/me/legal-acceptance', { body: { version, accepted: true } });
   },
   createPatient: async ({ name, dob, phone }) => {
-    await api('/registry/me/patient', { body: { name, dateOfBirth: dob, phone: phone || undefined } });
+    await api('/registry/me/patient', {
+      body: { name, dateOfBirth: dob, dobUnknown: dob === null, phone: phone || undefined },
+    });
   },
   claimPatient: async (code) => {
     await api('/registry/me/claim', { body: { code } });
   },
   getPatient: async () => {
+    const person = actingFor();
+    if (person) return { id: person.patientId, name: person.name };
     const { name, patientId } = await getAccount();
     return { id: patientId ?? '', name };
   },
@@ -150,6 +160,15 @@ export const apiRepository: Repository = {
   getTimeline: async () => (await getRecords()).map(({ entry }) => entry),
   // The timeline already leaves out what this patient may not see.
   getRecord: async (id) => (await getRecords()).find(({ entry }) => entry.id === id)?.entry ?? null,
+  getDocumentFile: async (documentId) => {
+    const path = `/documents/documents/${encodeURIComponent(documentId)}`;
+    const { contentType } = await api<{ contentType: string }>(path);
+    // The file is streamed to the phone with the patient's token. It is never given a shareable link.
+    return { contentType, source: { uri: `${apiUrl}${path}/content`, headers: await authHeaders() } };
+  },
+  moveDocument: async (documentId, to) => {
+    await api(`/documents/documents/${encodeURIComponent(documentId)}/category`, { body: { category: to } });
+  },
   getShareableRecords: async () =>
     (await getShareable()).map(({ entry }) => entry).filter(({ status }) => status !== 'pendingReview'),
   uploadDocument,
@@ -257,7 +276,7 @@ export const apiRepository: Repository = {
     // The server's link starts with "/api".
     return apiUrl.replace(/\/api$/, '') + url;
   },
-  requestCorrection: async (details) => {
-    await api('/clinical/privacy-requests', { body: { type: 'correction', details } });
+  sendPrivacyRequest: async (type, details) => {
+    await api('/clinical/privacy-requests', { body: { type, details } });
   },
 };

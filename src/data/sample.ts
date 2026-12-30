@@ -1,7 +1,7 @@
 // Fictional sample data, copied from the web prototype (src/data/seed.ts).
 import { lastDays } from '@/utils/dates';
 
-import type { AppNotification, Clinic, Entry, HealthSummary, Medicine, Patient, Share, Trends } from './types';
+import type { AppNotification, Clinic, Entry, FamilyInvite, HealthSummary, Medicine, Patient, Share, Trends } from './types';
 
 const lakeside: Clinic = { id: 'C-02', name: 'Lakeside Medical Centre', city: 'Kandy' };
 
@@ -55,6 +55,7 @@ export const entries: Entry[] = [
     clinic: lakeside,
     author: 'Dr. K. Rajapaksha',
     fileName: 'blood-sugar-report.pdf',
+    file: { documentId: 'D-1005', state: 'available' },
   },
   {
     id: 'E-1002',
@@ -65,6 +66,7 @@ export const entries: Entry[] = [
     clinicalDate: '2026-11-15',
     uploadedAt: '2026-12-10T08:12:00Z',
     fileName: 'lipid-profile.pdf',
+    file: { documentId: 'D-1002', state: 'available', movableFrom: 'lab-report' },
   },
   {
     id: 'E-1003',
@@ -205,3 +207,66 @@ export const notifications: AppNotification[] = [
   },
   { id: 'N-01', kind: 'verified', recordId: 'E-1004', at: '2026-10-28T09:30:00Z', read: true },
 ];
+
+// Someone in the patient's family who lets them see her records, so the demo can show viewing them.
+
+/** Shared with the demo patient, who may view but not upload. */
+export const familyInvite: FamilyInvite = {
+  id: 'FI-01',
+  email: 'nimal.perera@example.com',
+  patientName: 'Kamala Perera',
+  patientId: 'PT-00517',
+  canUpload: false,
+  status: 'active',
+  expiresAt: '2027-06-30T00:00:00Z',
+};
+
+const metformin: Medicine = {
+  id: 'M-11',
+  name: 'Metformin',
+  strength: '500 mg',
+  dose: '1 tablet',
+  frequency: 'Twice daily',
+  duration: '60 days',
+};
+
+export const familyPatient: Patient = { id: 'PT-00517', name: 'Kamala Perera', dob: '1948-09-03', phone: '' };
+
+export const familyEntries: Entry[] = [
+  {
+    id: 'E-2001',
+    type: 'visit',
+    status: 'signed',
+    title: 'Diabetes review',
+    summary: 'HbA1c 7.1%. Continue metformin 500 mg twice daily. Walk 30 minutes a day.',
+    clinicalDate: '2026-11-20',
+    clinic: sunrise,
+    author: 'Dr. S. Fernando',
+    medicines: [metformin],
+  },
+  {
+    id: 'E-2002',
+    type: 'lab',
+    status: 'signed',
+    title: 'HbA1c',
+    summary: 'HbA1c 7.1%. Released by Sunrise Family Clinic.',
+    clinicalDate: '2026-11-18',
+    clinic: sunrise,
+    author: 'Dr. S. Fernando',
+    fileName: 'hba1c.pdf',
+    file: { documentId: 'D-2002', state: 'available' },
+  },
+];
+
+export const familySummary: HealthSummary = {
+  readings: { date: '2026-11-20', systolic: 132, diastolic: 82 },
+  medicines: [metformin],
+  treatmentStart: '2026-08-14',
+  bloodPressure: [
+    { date: '2026-08-14', systolic: 136, diastolic: 84 },
+    { date: '2026-11-20', systolic: 132, diastolic: 82 },
+  ],
+  latest: {
+    hba1c: { date: '2026-11-18', value: 7.1 },
+  },
+};

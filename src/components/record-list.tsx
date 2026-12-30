@@ -1,4 +1,4 @@
-import { FileText, FlaskConical, Pill, Stethoscope, type LucideIcon } from 'lucide-react-native';
+import { Eye, FileText, FlaskConical, Pill, Stethoscope, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Entry, EntryType } from '@/data/types';
@@ -18,8 +18,16 @@ const typeIcons: Record<EntryType, { icon: LucideIcon; tone: Tone }> = {
   document: { icon: FileText, tone: 'neutral' },
 };
 
-/** A card of record rows. Leave out `onPressEntry` when the rows don't open anything. */
-export function RecordList({ entries, onPressEntry }: { entries: Entry[]; onPressEntry?: (entry: Entry) => void }) {
+interface Props {
+  entries: Entry[];
+  /** Leave out when the rows don't open anything. */
+  onPressEntry?: (entry: Entry) => void;
+  /** Adds a button that shows a record's file without opening the record. */
+  onPreview?: (entry: Entry) => void;
+}
+
+/** A card of record rows. */
+export function RecordList({ entries, onPressEntry, onPreview }: Props) {
   return (
     <AppCard padded={false} style={styles.card}>
       {entries.map((entry, i) => (
@@ -28,21 +36,49 @@ export function RecordList({ entries, onPressEntry }: { entries: Entry[]; onPres
           entry={entry}
           divider={i > 0}
           onPress={onPressEntry && (() => onPressEntry(entry))}
+          onPreview={onPreview && entry.file?.state === 'available' ? () => onPreview(entry) : undefined}
         />
       ))}
     </AppCard>
   );
 }
 
-function RecordRow({ entry, divider, onPress }: { entry: Entry; divider: boolean; onPress?: () => void }) {
+interface RowProps {
+  entry: Entry;
+  divider: boolean;
+  onPress?: () => void;
+  onPreview?: () => void;
+}
+
+function RecordRow({ entry, divider, onPress, onPreview }: RowProps) {
+  const { t } = useT();
+  return (
+    <View style={[styles.rowWrap, divider && styles.divider]}>
+      <Pressable
+        accessible
+        accessibilityRole={onPress ? 'button' : undefined}
+        disabled={!onPress}
+        onPress={onPress}
+        style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+        <RowContent entry={entry} />
+      </Pressable>
+      {onPreview ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t('file.preview')}: ${entryTitle(entry, t)}`}
+          onPress={onPreview}
+          style={({ pressed }) => [styles.preview, pressed && styles.pressed]}>
+          <Eye size={20} color={colors.teal} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function RowContent({ entry }: { entry: Entry }) {
   const { t, date } = useT();
   return (
-    <Pressable
-      accessible
-      accessibilityRole={onPress ? 'button' : undefined}
-      disabled={!onPress}
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, divider && styles.divider, pressed && styles.pressed]}>
+    <>
       <IconTile {...typeIcons[entry.type]} />
       <View style={styles.content}>
         <View style={styles.text}>
@@ -66,14 +102,16 @@ function RecordRow({ entry, divider, onPress }: { entry: Entry; divider: boolean
         </View>
         <StatusBadge status={entry.status} />
       </View>
-    </Pressable>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   card: { overflow: 'hidden' },
-  row: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: 14 },
+  rowWrap: { flexDirection: 'row' },
+  row: { flex: 1, flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: 14 },
   divider: { borderTopWidth: 1, borderTopColor: colors.hairline },
+  preview: { width: 48, alignItems: 'center', justifyContent: 'center' },
   pressed: { backgroundColor: 'rgba(15,118,110,0.08)' },
   // The badge sits on the right, or drops below the text when a long translation doesn't fit.
   content: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.sm },

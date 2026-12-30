@@ -4,8 +4,10 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { endSession, signInWithPassword, signUpWithForm, type NewAccount } from '@/data/auth';
+import { setActingFor } from '@/data/acting';
 import { isLive } from '@/data/config';
 import { isDemoLogin, setDemo } from '@/data/demo';
+import { clearOpenedDocuments } from '@/utils/open-document';
 import { ApiError } from '@/data/errors';
 import { queryClient } from '@/data/query-client';
 
@@ -80,6 +82,8 @@ function leave(session: Session) {
   // Don't keep this patient's records on the phone for the next person.
   resetUpload();
   clearTimelineFilter();
+  clearOpenedDocuments();
+  setActingFor(null);
   queryClient.clear();
 }
 

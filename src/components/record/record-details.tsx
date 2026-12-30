@@ -15,6 +15,7 @@ import { useT } from '@/state/settings';
 import { colors, spacing } from '@/theme';
 import { entryTitle } from '@/utils/entries';
 
+import { RecordFile } from './record-file';
 import { RecordSection } from './record-section';
 import { VersionHistory } from './version-history';
 
@@ -89,6 +90,8 @@ export function RecordDetails({ entry }: { entry: Entry }) {
           {medicines.length === 0 ? <AppText color={colors.slate}>{t('record.medicinesLater')}</AppText> : null}
         </RecordSection>
       ) : null}
+
+      {entry.file ? <RecordFile file={entry.file} name={entry.fileName?.replace(/\.[^.]+$/, '') || entry.id} /> : null}
 
       {canShare ? (
         <Button

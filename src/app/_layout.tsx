@@ -64,6 +64,7 @@ function Screens() {
         <Stack.Screen name="doctor-invite" options={{ presentation: 'modal', headerShown: true }} />
         <Stack.Screen name="scan" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="gallery" />
+        <Stack.Screen name="file/[id]" options={{ presentation: 'modal', headerShown: true }} />
       </Stack.Protected>
       <Stack.Protected guard={signedIn && !isSetUp} redirectTo={signedIn ? '(tabs)' : 'sign-in'}>
         <Stack.Screen name="set-up" options={{ animation: 'fade' }} />

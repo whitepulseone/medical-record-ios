@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, spacing } from '@/theme';
 
+import { ActingBanner } from './acting-banner';
 import { AppText } from './app-text';
 import { Backdrop } from './backdrop';
 import { LanguageSwitch } from './language-switch';
@@ -45,6 +46,7 @@ export function Screen({ title, children, languageSwitch = true }: Props) {
           {title}
         </AppText>
         <View style={styles.body}>
+          <ActingBanner />
           <OfflineBanner />
           {children}
         </View>

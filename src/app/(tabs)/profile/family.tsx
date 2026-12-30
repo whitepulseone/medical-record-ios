@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { Eye } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -10,6 +12,7 @@ import { ListGroup, OptionRow } from '@/components/list-group';
 import { ErrorState, LoadingState } from '@/components/message-state';
 import { familyKey } from '@/components/sharing/family-section';
 import { SubPage } from '@/components/sub-page';
+import { setActingFor } from '@/data/acting';
 import { repository } from '@/data/repository';
 import type { FamilyInvite } from '@/data/types';
 import { useT } from '@/state/settings';
@@ -60,11 +63,16 @@ function Invite({ invite }: { invite: FamilyInvite }) {
           </ListGroup>
           <Button label={t('prof.accept')} onPress={() => accept.mutate(invite.id)} loading={accept.isPending} disabled={!adult} />
         </>
-      ) : (
-        <AppText variant="label" color={colors.slate}>
-          {t('prof.familyOnWeb', { name: invite.patientName })}
-        </AppText>
-      )}
+      ) : invite.status === 'active' ? (
+        <Button
+          icon={Eye}
+          label={t('acting.view', { name: invite.patientName })}
+          onPress={() => {
+            setActingFor({ patientId: invite.patientId, name: invite.patientName, canUpload: invite.canUpload });
+            router.navigate('/');
+          }}
+        />
+      ) : null}
       {/* The server only lets someone leave after they accepted. An invite can't be declined yet. */}
       {invite.status === 'active' ? (
         <Button

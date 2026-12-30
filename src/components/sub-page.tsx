@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { spacing } from '@/theme';
 
+import { ActingBanner } from './acting-banner';
 import { OfflineBanner } from './offline-banner';
 
 interface Props {
@@ -20,6 +21,7 @@ export function SubPage({ children, aboveTabBar }: Props) {
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.content, { paddingBottom: (aboveTabBar ? 0 : insets.bottom) + spacing.lg }]}>
+      <ActingBanner />
       <OfflineBanner />
       {children}
     </ScrollView>
